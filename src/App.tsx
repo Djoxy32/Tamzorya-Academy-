@@ -7,9 +7,9 @@ import Register from './pages/Register'
 import ForgotPassword from './pages/ForgotPassword'
 import VerifyCertificate from './pages/VerifyCertificate'
 import Shell from './pages/Shell'
-import Dashboard from './pages/Dashboard'
+import Home from './pages/Home'
 import Courses from './pages/Courses'
-import Group from './pages/Group'
+import Messages from './pages/Messages'
 import Agenda from './pages/Agenda'
 import More from './pages/More'
 import Assessments from './pages/Assessments'
@@ -40,9 +40,10 @@ export default function App() {
       <Route path="/verifier/:code" element={<VerifyCertificate />} />
       <Route path="/portfolio/:id" element={<PublicPortfolio />} />
       <Route path="/app" element={session ? <Shell /> : <Navigate to="/connexion" />}>
-        <Route index element={<Dashboard />} />
+        <Route index element={<Home />} />
         <Route path="cours" element={<Courses />} />
-        <Route path="groupe" element={<Group />} />
+        <Route path="groupe" element={<Navigate to="/app/messages" />} />
+        <Route path="messages" element={<Messages />} />
         <Route path="agenda" element={<Agenda />} />
         <Route path="plus" element={<More />} />
         <Route path="evaluations" element={<Assessments />} />
