@@ -1,44 +1,80 @@
-import { useEffect, useState } from 'react'
-import { LogOut } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { CheckCircle2, Circle, Lock } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { useAuth } from '../lib/auth'
-import Logo from '../components/Logo'
-
-type Profile = { first_name: string; last_name: string; current_level: number; status: string; photo_path: string | null }
-const fmt = (d: string | null) => (d ? new Date(d).toLocaleDateString('fr-FR') : null)
+import { Avatar, Badge, day, dt, fullName, Loading, q, useLoad, useMe } from './ui'
 
 export default function Dashboard() {
-  const { session, roles, signOut } = useAuth()
-  const [p, setP] = useState<Profile | null>(null)
-  const [paidUntil, setPaidUntil] = useState<string | null>(null)
-  const [certs, setCerts] = useState(0); const [notifs, setNotifs] = useState(0)
-  const [levelTitle, setLevelTitle] = useState('')
-  const uid = session!.user.id
+  const { profile: p, active, paidUntil, unread } = useMe()
+  const { data: d, loading } = useLoad(async () => {
+    const uid = p.id
+    const [levels, vals, ev, ass, subs, res, prog, lessons, port, proj, certs] = await Promise.all([
+      q(supabase.from('levels').select('id,title').order('id')),
+      q(supabase.from('level_validations').select('level_id,score_pct,decided_at').eq('member_id', uid)),
+      q(supabase.from('events').select('title,starts_at,kind,location,meeting_url').gte('starts_at', new Date().toISOString()).order('starts_at').limit(1)),
+      q(supabase.from('assessments').select('id,title,due_at').eq('status', 'published').eq('level_id', p.current_level)),
+      q(supabase.from('submissions').select('assessment_id').eq('member_id', uid)),
+      q(supabase.from('assessment_results').select('score,graded_at,assessments(title,max_score)').eq('member_id', uid).order('graded_at', { ascending: false }).limit(3)),
+      q(supabase.from('lesson_progress').select('lesson_id,viewed_at,lessons(title)').eq('member_id', uid).order('viewed_at', { ascending: false })),
+      q(supabase.from('lessons').select('id,course_modules(courses(level_id))')),
+      q(supabase.from('portfolio_items').select('id').eq('member_id', uid)),
+      q(supabase.from('project_members').select('project_id').eq('member_id', uid)),
+      q(supabase.from('certificates').select('id').eq('member_id', uid).eq('status', 'valid')),
+    ])
+    return { levels, vals, ev, ass, subs, res, prog, lessons, port, proj, certs }
+  }, [p.id, p.current_level])
+  if (loading || !d) return <Loading />
 
-  useEffect(() => { (async () => {
-    const { data: pr } = await supabase.from('profiles').select('first_name,last_name,current_level,status,photo_path').eq('id', uid).single()
-    setP(pr as Profile | null)
-    if (pr) { const { data: l } = await supabase.from('levels').select('title').eq('id', pr.current_level).single(); setLevelTitle(l?.title ?? '') }
-    const { data: s } = await supabase.from('subscriptions').select('paid_until').eq('member_id', uid).maybeSingle(); setPaidUntil(s?.paid_until ?? null)
-    const c = await supabase.from('certificates').select('id', { count: 'exact', head: true }).eq('member_id', uid).eq('status', 'valid'); setCerts(c.count ?? 0)
-    const n = await supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', uid).is('read_at', null); setNotifs(n.count ?? 0)
-  })() }, [uid])
+  const pending = d.ass.filter((a: any) => !d.subs.some((s: any) => s.assessment_id === a.id))
+  const lv = d.lessons.filter((l: any) => l.course_modules?.courses?.level_id === p.current_level)
+  const seen = new Set(d.prog.map((x: any) => x.lesson_id))
+  const pct = lv.length ? Math.round((lv.filter((l: any) => seen.has(l.id)).length * 100) / lv.length) : 0
+  const validated = new Set(d.vals.map((v: any) => v.level_id))
+  const next = d.ev[0]
 
-  const active = paidUntil !== null && new Date(paidUntil) >= new Date(new Date().toDateString())
   return (
-    <div className="mx-auto max-w-md space-y-4 p-4">
-      <header className="flex items-center justify-between"><Logo className="h-12" />
-        <button onClick={signOut} className="btn-ghost !px-3 !py-2" aria-label="Se déconnecter"><LogOut size={18} /></button></header>
-      <div className="card"><p className="text-sm text-slate-500">Bonjour</p>
-        <h1 className="text-xl font-bold text-ta-dark">{p ? `${p.first_name} ${p.last_name}` : '…'}</h1>
-        <p className="mt-1 text-sm">Niveau actuel : <b>{p?.current_level}</b> — {levelTitle}</p>
-        {roles.length > 0 && <p className="mt-1 text-xs text-slate-500">Rôle : {roles.includes('admin') ? 'Administrateur' : roles.includes('trainer') ? 'Encadreur' : 'Apprenant'}</p>}</div>
-      <div className="card"><h2 className="font-semibold">Abonnement</h2>
-        {active ? <p className="text-green-700">Actif jusqu’au {fmt(paidUntil)}</p>
-          : <p className="text-amber-700">{paidUntil ? `Expiré le ${fmt(paidUntil)}. Votre profil, portfolio, résultats et certificats restent conservés ; l’accès aux nouveaux cours est suspendu jusqu’au renouvellement.` : 'Aucun paiement confirmé pour le moment. Un paiement n’est pris en compte qu’après confirmation.'}</p>}</div>
-      <div className="grid grid-cols-2 gap-3">
-        <div className="card text-center"><p className="text-2xl font-bold text-ta">{certs}</p><p className="text-sm">Certificats</p></div>
-        <div className="card text-center"><p className="text-2xl font-bold text-ta">{notifs}</p><p className="text-sm">Notifications non lues</p></div></div>
-      <div className="card text-sm text-slate-600">Cours, groupes, calendrier, évaluations, paiements, portfolio et projets seront ajoutés aux étapes suivantes du plan (voir docs/PLAN.md).</div>
+    <div className="space-y-4 p-4">
+      <div className="card flex items-center gap-3">
+        <Avatar path={p.photo_path} name={p.first_name} size={64} />
+        <div className="min-w-0"><p className="text-sm text-slate-500">Bonjour</p><h1 className="truncate text-xl font-bold text-ta-dark">{fullName(p)}</h1>
+          <p className="text-sm">Niveau {p.current_level} — {d.levels.find((l: any) => l.id === p.current_level)?.title}</p></div>
+      </div>
+
+      <div className="card"><div className="flex items-center justify-between"><h2 className="font-semibold">Abonnement</h2>{active ? <Badge tone="green">Actif</Badge> : <Badge tone="amber">Inactif</Badge>}</div>
+        {active ? <p className="mt-1 text-sm">Renouvellement avant le {day(paidUntil)}.</p>
+          : <p className="mt-1 text-sm text-amber-800">{paidUntil ? `Expiré le ${day(paidUntil)}. Votre profil, portfolio, résultats et certificats sont conservés ; l’accès aux nouveaux cours, groupes et activités reprend après renouvellement.` : 'Aucun paiement confirmé pour le moment.'} <Link className="font-semibold underline" to="/app/paiements">Payer / voir mes paiements</Link></p>}
+      </div>
+
+      <div className="card"><h2 className="font-semibold">Progression du niveau {p.current_level}</h2>
+        <div className="mt-2 h-3 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-ta" style={{ width: `${pct}%` }} /></div>
+        <p className="mt-1 text-xs text-slate-500">{lv.length ? `${pct} % des leçons consultées` : 'Aucune leçon publiée pour ce niveau pour le moment.'} Le passage au niveau suivant dépend de la validation officielle.</p></div>
+
+      <div className="card"><h2 className="font-semibold">Prochaine séance</h2>
+        {next ? <p className="text-sm">{next.title} — {dt(next.starts_at)}{next.location ? ` — ${next.location}` : ''}</p> : <p className="text-sm text-slate-500">Aucune séance programmée.</p>}</div>
+
+      <div className="card"><h2 className="font-semibold">Activités à réaliser</h2>
+        {pending.length ? pending.map((a: any) => <Link key={a.id} to="/app/evaluations" className="mt-1 block text-sm text-ta">• {a.title}{a.due_at ? ` (avant le ${day(a.due_at)})` : ''}</Link>) : <p className="text-sm text-slate-500">Rien à rendre pour le moment.</p>}</div>
+
+      <div className="card"><h2 className="font-semibold">Derniers cours consultés</h2>
+        {d.prog.length ? d.prog.slice(0, 3).map((x: any) => <p key={x.lesson_id} className="text-sm">• {x.lessons?.title}</p>) : <p className="text-sm text-slate-500">Aucun cours consulté.</p>}</div>
+
+      <div className="card"><h2 className="font-semibold">Derniers résultats</h2>
+        {d.res.length ? d.res.map((r: any, i: number) => <p key={i} className="text-sm">• {r.assessments?.title} : {r.score}/{r.assessments?.max_score}</p>) : <p className="text-sm text-slate-500">Aucun résultat pour le moment.</p>}</div>
+
+      <div className="grid grid-cols-3 gap-3 text-center">
+        <Link to="/app/portfolio" className="card"><p className="text-2xl font-bold text-ta">{d.port.length}</p><p className="text-xs">Projets portfolio</p></Link>
+        <Link to="/app/certificats" className="card"><p className="text-2xl font-bold text-ta">{d.certs.length}</p><p className="text-xs">Certificats</p></Link>
+        <Link to="/app/notifications" className="card"><p className="text-2xl font-bold text-ta">{unread}</p><p className="text-xs">Notifications</p></Link>
+      </div>
+      <Link to="/app/groupe" className="btn-primary w-full">Accéder à mon groupe de niveau</Link>
+
+      <div className="card"><h2 className="mb-2 font-semibold">Mon parcours</h2>
+        <ul className="space-y-2">{d.levels.map((l: any) => {
+          const done = validated.has(l.id), cur = l.id === p.current_level
+          return <li key={l.id} className={`flex items-center gap-2 text-sm ${cur ? 'font-semibold text-ta-dark' : ''}`}>
+            {done ? <CheckCircle2 className="text-green-600" size={18} /> : cur ? <Circle className="text-ta" size={18} /> : <Lock className="text-slate-400" size={18} />}
+            <span>Niveau {l.id} — {l.title}</span>{done && <Badge tone="green">Validé</Badge>}{cur && !done && <Badge tone="blue">En cours</Badge>}</li>
+        })}</ul>
+        <p className="mt-2 text-xs text-slate-500">Les niveaux se débloquent uniquement après validation officielle.</p></div>
+      {d.proj.length > 0 && <Link to="/app/projets" className="btn-ghost w-full">Mes projets partenaires ({d.proj.length})</Link>}
     </div>)
 }
