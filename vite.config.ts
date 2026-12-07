@@ -9,7 +9,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['images/*.webp', 'images/logo.png'],
       manifest: {
-        name: 'TAMZORYA ACADEMY', short_name: 'TAMZORYA', lang: 'fr',
+        name: 'TAMZORYA ACADEMY', short_name: 'TAMZ-ACA', lang: 'fr',
         description: 'Apprendre • Pratiquer • Réussir — communauté d’apprentissage pratique du numérique.',
         theme_color: '#0b1f5c', background_color: '#ffffff', display: 'standalone', start_url: '/', scope: '/',
         icons: [
