@@ -69,7 +69,7 @@ function Record() {
 
 function Due() {
   const { data, loading } = useLoad(async () => ({
-    ms: await q(supabase.from('profiles').select('id,first_name,last_name,phone,current_level').eq('status', 'active').order('last_name').limit(500)),
+    ms: await q(supabase.from('profiles').select('id,first_name,last_name,phone,current_level').eq('status', 'active').neq('account_type', 'founder').order('last_name').limit(500)),
     subs: await q(supabase.from('subscriptions').select('member_id,paid_until')),
   }))
   const [msg, setMsg] = useState('')

@@ -7,7 +7,7 @@ export default function Dashboard() {
   const { profile: p, active, paidUntil, unread } = useMe()
   const { data: d, loading } = useLoad(async () => {
     const uid = p.id
-    const [levels, vals, ev, ass, subs, res, prog, lessons, port, proj, certs] = await Promise.all([
+    const [levels, vals, ev, ass, subs, res, prog, lessons, port, proj, certs, lsubs] = await Promise.all([
       q(supabase.from('levels').select('id,title').order('id')),
       q(supabase.from('level_validations').select('level_id,score_pct,decided_at').eq('member_id', uid)),
       q(supabase.from('events').select('title,starts_at,kind,location,meeting_url').gte('starts_at', new Date().toISOString()).order('starts_at').limit(1)),
@@ -15,19 +15,22 @@ export default function Dashboard() {
       q(supabase.from('submissions').select('assessment_id').eq('member_id', uid)),
       q(supabase.from('assessment_results').select('score,graded_at,assessments(title,max_score)').eq('member_id', uid).order('graded_at', { ascending: false }).limit(3)),
       q(supabase.from('lesson_progress').select('lesson_id,viewed_at,lessons(title)').eq('member_id', uid).order('viewed_at', { ascending: false })),
-      q(supabase.from('lessons').select('id,course_modules(courses(level_id))')),
+      q(supabase.from('lessons').select('id,requires_proof,course_modules(courses(level_id))')),
       q(supabase.from('portfolio_items').select('id').eq('member_id', uid)),
       q(supabase.from('project_members').select('project_id').eq('member_id', uid)),
       q(supabase.from('certificates').select('id').eq('member_id', uid).eq('status', 'valid')),
+      q(supabase.from('lesson_submissions').select('lesson_id,status').eq('member_id', uid)),
     ])
-    return { levels, vals, ev, ass, subs, res, prog, lessons, port, proj, certs }
+    return { levels, vals, ev, ass, subs, res, prog, lessons, port, proj, certs, lsubs }
   }, [p.id, p.current_level])
   if (loading || !d) return <Loading />
 
   const pending = d.ass.filter((a: any) => !d.subs.some((s: any) => s.assessment_id === a.id))
   const lv = d.lessons.filter((l: any) => l.course_modules?.courses?.level_id === p.current_level)
   const seen = new Set(d.prog.map((x: any) => x.lesson_id))
-  const pct = lv.length ? Math.round((lv.filter((l: any) => seen.has(l.id)).length * 100) / lv.length) : 0
+  const okL = (l: any) => (l.requires_proof ? d.lsubs.some((s: any) => s.lesson_id === l.id && s.status === 'validated') : seen.has(l.id))
+  const pct = lv.length ? Math.round((lv.filter(okL).length * 100) / lv.length) : 0
+  const redo = d.lsubs.filter((s: any) => s.status === 'revision').length, waiting = d.lsubs.filter((s: any) => s.status === 'submitted').length
   const validated = new Set(d.vals.map((v: any) => v.level_id))
   const next = d.ev[0]
 
@@ -46,7 +49,9 @@ export default function Dashboard() {
 
       <div className="card"><h2 className="font-semibold">Progression du niveau {p.current_level}</h2>
         <div className="mt-2 h-3 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-ta" style={{ width: `${pct}%` }} /></div>
-        <p className="mt-1 text-xs text-slate-500">{lv.length ? `${pct} % des leçons consultées` : 'Aucune leçon publiée pour ce niveau pour le moment.'} Le passage au niveau suivant dépend de la validation officielle.</p></div>
+        <p className="mt-1 text-xs text-slate-500">{lv.length ? `${pct} % des travaux terminés` : 'Aucune leçon publiée pour ce niveau pour le moment.'} Le passage au niveau suivant dépend de la validation officielle.</p></div>
+
+      <Link to="/app/cours" className="card block"><h2 className="font-semibold">Mes preuves de travail</h2><p className="text-sm">{redo > 0 ? <b className="text-red-700">{redo} travail(aux) à refaire. </b> : null}{waiting} en attente de correction.</p></Link>
 
       <div className="card"><h2 className="font-semibold">Prochaine séance</h2>
         {next ? <p className="text-sm">{next.title} — {dt(next.starts_at)}{next.location ? ` — ${next.location}` : ''}</p> : <p className="text-sm text-slate-500">Aucune séance programmée.</p>}</div>
@@ -65,7 +70,7 @@ export default function Dashboard() {
         <Link to="/app/certificats" className="card"><p className="text-2xl font-bold text-ta">{d.certs.length}</p><p className="text-xs">Certificats</p></Link>
         <Link to="/app/notifications" className="card"><p className="text-2xl font-bold text-ta">{unread}</p><p className="text-xs">Notifications</p></Link>
       </div>
-      <Link to="/app/groupe" className="btn-primary w-full">Accéder à mon groupe de niveau</Link>
+      <Link to="/app/messages" className="btn-primary w-full">Messages et groupe de mon niveau</Link>
 
       <div className="card"><h2 className="mb-2 font-semibold">Mon parcours</h2>
         <ul className="space-y-2">{d.levels.map((l: any) => {

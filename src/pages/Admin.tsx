@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import AdminMembers from './AdminMembers'
 import AdminTeam from './AdminTeam'
@@ -8,16 +9,15 @@ import AdminAssess from './AdminAssess'
 import AdminProjects from './AdminProjects'
 import { dt, Empty, ErrorBox, fc, Loading, Page, q, useLoad, useMe } from './ui'
 
-const TABS: [string, string][] = [['tableau', 'Tableau'], ['membres', 'Membres'], ['equipe', 'Encadreurs'], ['finance', 'Finance'], ['contenu', 'Contenu'], ['evals', 'Évaluations'], ['projets', 'Projets'], ['params', 'Paramètres'], ['audit', 'Audit']]
+const TABS: [string, string][] = [['membres', 'Membres'], ['equipe', 'Encadreurs'], ['finance', 'Finance'], ['contenu', 'Contenu'], ['evals', 'Évaluations'], ['projets', 'Projets'], ['params', 'Paramètres'], ['audit', 'Audit']]
 
 export default function Admin() {
   const { isAdmin } = useMe()
-  const [tab, setTab] = useState('tableau')
+  const [tab, setTab] = useState(useSearchParams()[0].get('tab') || 'membres')
   if (!isAdmin) return <Page title="Administration"><Empty text="Accès réservé à l’administrateur." /></Page>
   return (
     <Page title="Administration">
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">{TABS.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`whitespace-nowrap rounded-full px-4 py-2 text-sm ${tab === k ? 'bg-ta text-white' : 'bg-white'}`}>{l}</button>)}</div>
-      {tab === 'tableau' && <Stats />}
       {tab === 'membres' && <AdminMembers />}
       {tab === 'equipe' && <AdminTeam />}
       {tab === 'finance' && <AdminFinance />}
@@ -31,7 +31,7 @@ export default function Admin() {
 
 function Stat({ label, v }: any) { return <div className="card text-center"><p className="text-xl font-bold text-ta">{v}</p><p className="text-xs">{label}</p></div> }
 
-function Stats() {
+export function Stats() {
   const { data: s, loading, error } = useLoad(() => q(supabase.rpc('admin_stats')))
   if (loading || !s) return <><ErrorBox msg={error} /><Loading /></>
   return (<div className="space-y-3">

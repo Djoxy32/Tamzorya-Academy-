@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import Grader from './Grader'
 import { CertificateView } from './Certificates'
@@ -8,7 +9,7 @@ const COMP: any = { exercises: 'Exercices et participation (20 %)', practical: '
 const WEIGHT: any = { exercises: 20, practical: 30, final_project: 40, defense: 10 }
 
 export default function AdminAssess() {
-  const [sec, setSec] = useState('evals')
+  const [sec, setSec] = useState(useSearchParams()[0].get('sec') || 'evals')
   const S: [string, string][] = [['evals', 'Examens'], ['corr', 'Corrections'], ['valid', 'Validation'], ['certs', 'Certificats']]
   return (<div className="space-y-3">
     <div className="flex gap-2 overflow-x-auto">{S.map(([k, l]) => <button key={k} onClick={() => setSec(k)} className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs ${sec === k ? 'bg-ta-dark text-white' : 'bg-white'}`}>{l}</button>)}</div>

@@ -80,7 +80,7 @@ export function MemberPicker({ onPick, filter, placeholder = 'Rechercher un memb
       const s = t.trim().replace(/[,%()*]/g, ' ')
       if (s.length < 2) return setRows([])
       let qy: any = supabase.from('profiles').select('id,first_name,middle_name,last_name,phone,email,current_level,center_id,status')
-        .or(`last_name.ilike.%${s}%,first_name.ilike.%${s}%,middle_name.ilike.%${s}%,phone.ilike.%${s}%,email.ilike.%${s}%`).limit(8)
+        .or(`last_name.ilike.%${s}%,first_name.ilike.%${s}%,middle_name.ilike.%${s}%,phone.ilike.%${s}%,email.ilike.%${s}%`).neq('account_type', 'founder').limit(8)
       if (filter) qy = filter(qy)
       const { data } = await qy; setRows(data ?? [])
     }, 300)

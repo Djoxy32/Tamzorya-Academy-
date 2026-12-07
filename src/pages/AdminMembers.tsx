@@ -6,7 +6,7 @@ const PAGE = 20
 export default function AdminMembers() {
   const [t, setT] = useState(''); const [lvl, setLvl] = useState(''); const [st, setSt] = useState(''); const [n, setN] = useState(PAGE); const [sel, setSel] = useState<any>(null)
   const { data, loading, error, reload } = useLoad(async () => {
-    let qy: any = supabase.from('profiles').select('*,learning_centers(name)', { count: 'exact' }).order('created_at', { ascending: false }).range(0, n - 1)
+    let qy: any = supabase.from('profiles').select('*,learning_centers(name)', { count: 'exact' }).neq('account_type', 'founder').order('created_at', { ascending: false }).range(0, n - 1)
     const s = t.trim().replace(/[,%()*]/g, ' ')
     if (s) qy = qy.or(`last_name.ilike.%${s}%,first_name.ilike.%${s}%,middle_name.ilike.%${s}%,phone.ilike.%${s}%,email.ilike.%${s}%`)
     if (lvl) qy = qy.eq('current_level', Number(lvl)); if (st) qy = qy.eq('status', st)

@@ -8,7 +8,7 @@ const KIND: any = { lesson: 'Leçon', exercise: 'Exercice', practical: 'Travail 
 export default function AdminContent() {
   const { profile: me } = useMe()
   const [lvl, setLvl] = useState('1'); const [form, setForm] = useState<any>(null); const [err, setErr] = useState('')
-  const { data, loading, error, reload } = useLoad(() => q(supabase.from('courses').select('*,course_modules(id,title,position,lessons(id,title,kind,position,video_url,pdf_path,body))').eq('level_id', Number(lvl)).order('position')), [lvl])
+  const { data, loading, error, reload } = useLoad(() => q(supabase.from('courses').select('*,course_modules(id,title,position,lessons(id,title,kind,position,video_url,pdf_path,body,requires_proof,points))').eq('level_id', Number(lvl)).order('position')), [lvl])
   const sort = (a: any[]) => [...(a ?? [])].sort((x, y) => x.position - y.position)
   async function setStatus(c: any, status: string, publish_at: string | null = null) {
     const { error } = await supabase.from('courses').update({ status, publish_at }).eq('id', c.id)
@@ -38,8 +38,8 @@ export default function AdminContent() {
           <button onClick={() => addModule(c)}>+ Module</button></div>
         {sort(c.course_modules).map((m: any, mi: number, ma: any[]) => (
           <div key={m.id} className="rounded-xl bg-slate-50 p-2 text-sm">
-            <div className="flex items-center justify-between"><b>{m.title}</b><span className="space-x-2"><button onClick={() => swap('course_modules', ma, mi, -1)}>↑</button><button onClick={() => swap('course_modules', ma, mi, 1)}>↓</button><button className="font-semibold text-ta" onClick={() => setForm({ type: 'lesson', module: m })}>+ Leçon</button></span></div>
-            {sort(m.lessons).map((l: any, li: number, la: any[]) => <div key={l.id} className="mt-1 flex items-center justify-between rounded bg-white px-2 py-1"><span>{l.title} <span className="text-xs text-slate-400">({KIND[l.kind]}){l.pdf_path ? ' 📄' : ''}{l.video_url ? ' ▶' : ''}</span></span><span className="space-x-2"><button onClick={() => swap('lessons', la, li, -1)}>↑</button><button onClick={() => swap('lessons', la, li, 1)}>↓</button></span></div>)}
+            <div className="flex items-center justify-between"><b>{m.title}</b><span className="space-x-2"><button onClick={() => swap('course_modules', ma, mi, -1)}>↑</button><button onClick={() => swap('course_modules', ma, mi, 1)}>↓</button><button className="font-semibold text-ta" onClick={() => setForm({ type: 'lesson', module: m })}>+ Activité</button></span></div>
+            {sort(m.lessons).map((l: any, li: number, la: any[]) => <div key={l.id} className="mt-1 flex items-center justify-between rounded bg-white px-2 py-1"><span>{l.title} <span className="text-xs text-slate-400">({KIND[l.kind]}){l.pdf_path ? ' 📄' : ''}{l.video_url ? ' 🔗' : ''}{l.requires_proof ? ` — ${l.points} pts` : ''}</span></span><span className="space-x-2"><button onClick={() => swap('lessons', la, li, -1)}>↑</button><button onClick={() => swap('lessons', la, li, 1)}>↓</button></span></div>)}
           </div>))}
       </div>))}
     {form?.type === 'course' && <CourseForm lvl={Number(lvl)} meId={me.id} onClose={() => setForm(null)} onDone={() => { setForm(null); reload() }} />}
@@ -54,20 +54,22 @@ function CourseForm({ lvl, meId, onClose, onDone }: any) {
 }
 
 function LessonForm({ module, meId, onClose, onDone }: any) {
-  const [f, setF] = useState<any>({ title: '', kind: 'lesson', body: '', video: '' }); const [file, setFile] = useState<File | null>(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
+  const [f, setF] = useState<any>({ title: '', kind: 'practical', body: '', link: '', proof: true, points: '10' }); const [file, setFile] = useState<File | null>(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
   async function save() {
     setBusy(true); setErr('')
     try {
       const pdf = file ? await uploadFile('course-files', meId, file) : null
-      const { error } = await supabase.from('lessons').insert({ module_id: module.id, title: f.title.trim(), kind: f.kind, body: f.body || null, video_url: f.video || null, pdf_path: pdf, position: (module.lessons?.length ?? 0) + 1 })
+      const { error } = await supabase.from('lessons').insert({ module_id: module.id, title: f.title.trim(), kind: f.kind, body: f.body || null, video_url: f.link || null, pdf_path: pdf, requires_proof: f.proof, points: Number(f.points) || 10, position: (module.lessons?.length ?? 0) + 1 })
       if (error) throw error; onDone()
     } catch (e: any) { setErr(e.message); setBusy(false) }
   }
-  return <Modal title={`Nouvelle leçon — ${module.title}`} onClose={onClose}><div className="space-y-3">
+  return <Modal title={`Nouvelle activité — ${module.title}`} onClose={onClose}><div className="space-y-3">
     <input className="input" placeholder="Titre" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} />
-    <select className="input" value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}>{Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v as string}</option>)}</select>
-    <textarea className="input" rows={5} placeholder="Contenu / consignes" value={f.body} onChange={e => setF({ ...f, body: e.target.value })} />
-    <input className="input" type="url" placeholder="Lien vidéo (YouTube, Drive…)" value={f.video} onChange={e => setF({ ...f, video: e.target.value })} />
+    <select className="input" value={f.kind} onChange={e => setF({ ...f, kind: e.target.value, proof: e.target.value !== 'lesson' })}>{Object.entries(KIND).map(([k, v]) => <option key={k} value={k}>{v as string}</option>)}</select>
+    <textarea className="input" rows={5} placeholder="Consignes de l’exercice / contenu" value={f.body} onChange={e => setF({ ...f, body: e.target.value })} />
+    <input className="input" type="url" placeholder="Lien (ressource, GitHub, vidéo…)" value={f.link} onChange={e => setF({ ...f, link: e.target.value })} />
     <Field label="Support PDF (10 Mo max)"><input type="file" accept="application/pdf" className="block w-full text-sm" onChange={e => setFile(e.target.files?.[0] ?? null)} /></Field>
-    <ErrorBox msg={err} /><button className="btn-primary w-full" disabled={busy || !f.title.trim()} onClick={save}>{busy ? 'Enregistrement…' : 'Ajouter la leçon'}</button></div></Modal>
+    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.proof} onChange={e => setF({ ...f, proof: e.target.checked })} />Preuves obligatoires (captures / documents) et notées</label>
+    {f.proof && <input className="input" type="number" min={1} placeholder="Points (note maximale)" value={f.points} onChange={e => setF({ ...f, points: e.target.value })} />}
+    <ErrorBox msg={err} /><button className="btn-primary w-full" disabled={busy || !f.title.trim()} onClick={save}>{busy ? 'Enregistrement…' : 'Ajouter'}</button></div></Modal>
 }

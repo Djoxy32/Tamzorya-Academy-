@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
+import LessonReview from './LessonReview'
 import { Badge, day, Empty, ErrorBox, FileLink, fullName, Loading, notifyUser, q, useLoad, useMe } from './ui'
 
-export default function Grader() {
+function ExamGrader() {
   const { profile: me, isAdmin } = useMe()
   const [done, setDone] = useState(false)
   const { data, loading, error, reload } = useLoad(async () => {
@@ -54,4 +55,12 @@ function Card({ s, res, qs, keys, meId, onSaved }: any) {
       <ErrorBox msg={err} />
       <button className="btn-primary w-full" onClick={save}>{res ? 'Mettre à jour la note' : 'Enregistrer la note'}</button>
     </div>)
+}
+
+export default function Grader() {
+  const [k, setK] = useState('preuves')
+  return (<div className="space-y-3">
+    <div className="flex gap-2"><button className={k === 'preuves' ? 'btn-primary flex-1 !py-2' : 'btn-ghost flex-1 !py-2'} onClick={() => setK('preuves')}>Preuves (cours)</button><button className={k === 'exams' ? 'btn-primary flex-1 !py-2' : 'btn-ghost flex-1 !py-2'} onClick={() => setK('exams')}>Évaluations</button></div>
+    {k === 'preuves' ? <LessonReview /> : <ExamGrader />}
+  </div>)
 }
