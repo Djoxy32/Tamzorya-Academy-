@@ -10,6 +10,8 @@ export default function AdminContent() {
   const [lvl, setLvl] = useState('1'); const [form, setForm] = useState<any>(null); const [err, setErr] = useState('')
   const { data, loading, error, reload } = useLoad(() => q(supabase.from('courses').select('*,course_modules(id,title,position,lessons(id,title,kind,position,video_url,pdf_path,body,requires_proof,points))').eq('level_id', Number(lvl)).order('position')), [lvl])
   const sort = (a: any[]) => [...(a ?? [])].sort((x, y) => x.position - y.position)
+  const lessonIds = (c: any) => (c.course_modules ?? []).flatMap((m: any) => (m.lessons ?? []).map((l: any) => l.id))
+
   async function setStatus(c: any, status: string, publish_at: string | null = null) {
     const { error } = await supabase.from('courses').update({ status, publish_at }).eq('id', c.id)
     if (error) return setErr(error.message)
@@ -17,29 +19,51 @@ export default function AdminContent() {
     reload()
   }
   async function schedule(c: any) { const v = prompt('Date et heure de publication (AAAA-MM-JJ HH:MM, heure de Kinshasa)'); if (!v) return; try { await setStatus(c, 'scheduled', toIso(v.trim().replace(' ', 'T'))) } catch { setErr('Format de date invalide.') } }
-  async function del(c: any) { if (c.status !== 'draft') return alert('Seuls les brouillons peuvent être supprimés. Archivez les autres contenus.'); if (confirm('Supprimer ce brouillon ?')) { const { error } = await supabase.from('courses').delete().eq('id', c.id); if (error) setErr(error.message); reload() } }
+  async function rename(table: string, id: string, cur: string) { const t = prompt('Nouveau titre', cur); if (!t || !t.trim()) return; const { error } = await supabase.from(table).update({ title: t.trim() }).eq('id', id); if (error) setErr(error.message); reload() }
+
+  async function countWork(ids: string[]) {
+    if (!ids.length) return 0
+    const a = await supabase.from('lesson_submissions').select('id', { count: 'exact', head: true }).in('lesson_id', ids)
+    const b = await supabase.from('lesson_progress').select('lesson_id', { count: 'exact', head: true }).in('lesson_id', ids)
+    return (a.count ?? 0) + (b.count ?? 0)
+  }
+  // Suppression possible à tout moment (brouillon, publié ou archivé). Si des apprenants ont déjà travaillé, confirmation renforcée.
+  async function remove(table: string, id: string, label: string, ids: string[]) {
+    const n = await countWork(ids)
+    if (n > 0) { if (prompt(`Attention : ${n} travail(aux) ou consultation(s) d’apprenants seront définitivement perdus. Tapez SUPPRIMER pour confirmer (ou annulez et archivez plutôt).`) !== 'SUPPRIMER') return }
+    else if (!confirm(`Supprimer ${label} ? Cette action est définitive.`)) return
+    const { error } = await supabase.from(table).delete().eq('id', id)
+    if (error) setErr(error.message); else { setErr(''); reload() }
+  }
   async function swap(table: string, list: any[], i: number, d: number) {
     const a = list[i], b = list[i + d]; if (!b) return
     await supabase.from(table).update({ position: b.position }).eq('id', a.id); await supabase.from(table).update({ position: a.position }).eq('id', b.id); reload()
   }
-  async function addModule(c: any) { const t = prompt('Titre du module'); if (!t) return; await supabase.from('course_modules').insert({ course_id: c.id, title: t.trim(), position: (c.course_modules?.length ?? 0) + 1 }); reload() }
+  async function addModule(c: any) { const t = prompt('Titre du module'); if (!t || !t.trim()) return; await supabase.from('course_modules').insert({ course_id: c.id, title: t.trim(), position: (c.course_modules?.length ?? 0) + 1 }); reload() }
+
   return (<div className="space-y-3">
     <div className="flex gap-2"><select className="input" value={lvl} onChange={e => setLvl(e.target.value)}>{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <option key={n} value={n}>Niveau {n}</option>)}</select><button className="btn-primary whitespace-nowrap !px-4" onClick={() => setForm({ type: 'course' })}>+ Cours</button></div>
     <ErrorBox msg={error || err} />
     {loading ? <Loading /> : !data?.length ? <Empty text="Aucun cours pour ce niveau." /> : data.map((c: any) => (
       <div key={c.id} className="card space-y-2">
-        <div className="flex items-center justify-between"><h2 className="font-semibold">{c.title}</h2><Badge tone={c.status === 'published' ? 'green' : c.status === 'archived' ? 'slate' : 'amber'}>{ST[c.status]}</Badge></div>
+        <div className="flex items-center justify-between gap-2"><h2 className="font-semibold">{c.title}</h2><Badge tone={c.status === 'published' ? 'green' : c.status === 'archived' ? 'slate' : 'amber'}>{ST[c.status]}</Badge></div>
         <div className="flex flex-wrap gap-3 text-sm font-semibold text-ta">
           {c.status !== 'published' && c.status !== 'archived' && <button onClick={() => setStatus(c, 'published')}>Publier</button>}
           {c.status === 'draft' && <button onClick={() => schedule(c)}>Programmer</button>}
           {(c.status === 'published' || c.status === 'scheduled') && <button onClick={() => setStatus(c, 'draft')}>Dépublier</button>}
-          {c.status !== 'archived' && <button onClick={() => setStatus(c, 'archived')}>Archiver</button>}
-          {c.status === 'draft' && <button className="text-red-600" onClick={() => del(c)}>Supprimer</button>}
-          <button onClick={() => addModule(c)}>+ Module</button></div>
+          {c.status === 'archived' ? <button onClick={() => setStatus(c, 'draft')}>Désarchiver</button> : <button onClick={() => setStatus(c, 'archived')}>Archiver</button>}
+          <button onClick={() => rename('courses', c.id, c.title)}>Renommer</button>
+          <button onClick={() => addModule(c)}>+ Module</button>
+          <button className="text-red-600" onClick={() => remove('courses', c.id, `le cours « ${c.title} »`, lessonIds(c))}>Supprimer</button></div>
         {sort(c.course_modules).map((m: any, mi: number, ma: any[]) => (
           <div key={m.id} className="rounded-xl bg-slate-50 p-2 text-sm">
-            <div className="flex items-center justify-between"><b>{m.title}</b><span className="space-x-2"><button onClick={() => swap('course_modules', ma, mi, -1)}>↑</button><button onClick={() => swap('course_modules', ma, mi, 1)}>↓</button><button className="font-semibold text-ta" onClick={() => setForm({ type: 'lesson', module: m })}>+ Activité</button></span></div>
-            {sort(m.lessons).map((l: any, li: number, la: any[]) => <div key={l.id} className="mt-1 flex items-center justify-between rounded bg-white px-2 py-1"><span>{l.title} <span className="text-xs text-slate-400">({KIND[l.kind]}){l.pdf_path ? ' 📄' : ''}{l.video_url ? ' 🔗' : ''}{l.requires_proof ? ` — ${l.points} pts` : ''}</span></span><span className="space-x-2"><button onClick={() => swap('lessons', la, li, -1)}>↑</button><button onClick={() => swap('lessons', la, li, 1)}>↓</button></span></div>)}
+            <div className="flex items-center justify-between gap-2"><b>{m.title}</b>
+              <span className="flex flex-wrap justify-end gap-2"><button onClick={() => swap('course_modules', ma, mi, -1)}>↑</button><button onClick={() => swap('course_modules', ma, mi, 1)}>↓</button>
+                <button className="font-semibold text-ta" onClick={() => rename('course_modules', m.id, m.title)}>Renommer</button>
+                <button className="font-semibold text-ta" onClick={() => setForm({ type: 'lesson', module: m })}>+ Activité</button>
+                <button className="font-semibold text-red-600" onClick={() => remove('course_modules', m.id, `le module « ${m.title} »`, (m.lessons ?? []).map((l: any) => l.id))}>Supprimer</button></span></div>
+            {sort(m.lessons).map((l: any, li: number, la: any[]) => <div key={l.id} className="mt-1 flex items-center justify-between gap-2 rounded bg-white px-2 py-1"><span>{l.title} <span className="text-xs text-slate-400">({KIND[l.kind]}){l.pdf_path ? ' 📄' : ''}{l.video_url ? ' 🔗' : ''}{l.requires_proof ? ` — ${l.points} pts` : ''}</span></span>
+              <span className="flex gap-2"><button onClick={() => swap('lessons', la, li, -1)}>↑</button><button onClick={() => swap('lessons', la, li, 1)}>↓</button><button className="text-ta" onClick={() => rename('lessons', l.id, l.title)}>✎</button><button className="text-red-600" onClick={() => remove('lessons', l.id, `l’activité « ${l.title} »`, [l.id])}>🗑</button></span></div>)}
           </div>))}
       </div>))}
     {form?.type === 'course' && <CourseForm lvl={Number(lvl)} meId={me.id} onClose={() => setForm(null)} onDone={() => { setForm(null); reload() }} />}
