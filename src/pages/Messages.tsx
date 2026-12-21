@@ -3,18 +3,18 @@ import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { Badge, dt, Empty, ErrorBox, FileLink, Loading, MemberPicker, Modal, notifyLevel, q, useLoad, useMe } from './ui'
 
-const ROLE: any = { admin: ['Fondateur', 'blue'], trainer: ['Encadreur', 'green'] }
+const ROLE: any = { admin: ['Fondateur', 'blue'], staff: ['Équipe', 'amber'], trainer: ['Encadreur', 'green'] }
 const RoleBadge = ({ r }: any) => (ROLE[r] ? <Badge tone={ROLE[r][1]}>{ROLE[r][0]}</Badge> : null)
 
 export default function Messages() {
-  const { isAdmin, refreshBadges } = useMe()
+  const { can, refreshBadges } = useMe()
   const [sp] = useSearchParams()
   const [tab, setTab] = useState(sp.get('tab') === 'prives' ? 'prives' : 'groupes')
   const [open, setOpen] = useState<any>(null)
   const close = () => { setOpen(null); refreshBadges() }
   if (open?.type === 'group') return <GroupChat g={open.g} onBack={close} />
   if (open?.type === 'dm') return <DmChat other={open.other} onBack={close} />
-  const tabs = [['groupes', 'Groupes'], ['prives', 'Privés'], ...(isAdmin ? [['diffusion', 'Diffusion']] : [])]
+  const tabs = [['groupes', 'Groupes'], ['prives', 'Privés'], ...(can('announcements') ? [['diffusion', 'Diffusion']] : [])]
   return (
     <div className="space-y-3 p-4">
       <h1 className="text-xl font-bold text-ta-dark">Messages</h1>
@@ -109,7 +109,7 @@ function GroupChat({ g, onBack }: any) {
 }
 
 function Inbox({ onOpen }: any) {
-  const { isAdmin } = useMe()
+  const { isAdmin, isStaff } = useMe()
   const { data, loading, error } = useLoad(async () => ({ inbox: await q(supabase.rpc('dm_inbox')), contacts: await q(supabase.rpc('my_contacts')) }))
   const [pick, setPick] = useState(false)
   if (loading || !data) return <Loading />
@@ -123,9 +123,9 @@ function Inbox({ onOpen }: any) {
         {c.unread > 0 && <span className="rounded-full bg-ta px-2 py-0.5 text-xs font-bold text-white">{c.unread}</span>}</button>))}
     {pick && <Modal title="Nouveau message" onClose={() => setPick(false)}><div className="space-y-2">
       {data.contacts.map((c: any) => <button key={c.id} className="card flex w-full items-center justify-between text-left" onClick={() => start(c.id, c.name, c.role)}><span>{c.name}</span><RoleBadge r={c.role} /></button>)}
-      {isAdmin && <><p className="pt-2 text-xs text-slate-500">Ou chercher n’importe quel membre :</p><MemberPicker onPick={(m: any) => start(m.id, `${m.first_name} ${m.last_name}`, 'learner')} /></>}
-      {!data.contacts.length && !isAdmin && <Empty text="Aucun contact disponible." />}
-      {!isAdmin && <p className="text-xs text-slate-500">Vous pouvez écrire au fondateur et à votre encadreur. Entre apprenants, utilisez le groupe de votre niveau.</p>}
+      {(isAdmin || isStaff) && <><p className="pt-2 text-xs text-slate-500">Ou chercher n’importe quel membre :</p><MemberPicker onPick={(m: any) => start(m.id, `${m.first_name} ${m.last_name}`, 'learner')} /></>}
+      {!data.contacts.length && !isAdmin && !isStaff && <Empty text="Aucun contact disponible." />}
+      {!isAdmin && !isStaff && <p className="text-xs text-slate-500">Vous pouvez écrire au fondateur, à l’équipe (secrétariat, caisse…) et à votre encadreur. Entre apprenants, utilisez le groupe de votre niveau.</p>}
     </div></Modal>}
   </div>)
 }

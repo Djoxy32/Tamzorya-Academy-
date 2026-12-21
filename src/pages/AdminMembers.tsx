@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { Badge, day, Empty, ErrorBox, fc, fullName, Loading, Modal, PayBadge, q, useLoad } from './ui'
+import { Badge, day, Empty, ErrorBox, fc, fullName, Loading, Modal, PayBadge, q, useLoad, useMe } from './ui'
 
 const PAGE = 20
 export default function AdminMembers() {
   const [t, setT] = useState(''); const [lvl, setLvl] = useState(''); const [st, setSt] = useState(''); const [n, setN] = useState(PAGE); const [sel, setSel] = useState<any>(null)
   const { data, loading, error, reload } = useLoad(async () => {
-    let qy: any = supabase.from('profiles').select('*,learning_centers(name)', { count: 'exact' }).neq('account_type', 'founder').order('created_at', { ascending: false }).range(0, n - 1)
+    let qy: any = supabase.from('profiles').select('*,learning_centers(name)', { count: 'exact' }).eq('account_type', 'member').order('created_at', { ascending: false }).range(0, n - 1)
     const s = t.trim().replace(/[,%()*]/g, ' ')
     if (s) qy = qy.or(`last_name.ilike.%${s}%,first_name.ilike.%${s}%,middle_name.ilike.%${s}%,phone.ilike.%${s}%,email.ilike.%${s}%`)
     if (lvl) qy = qy.eq('current_level', Number(lvl)); if (st) qy = qy.eq('status', st)
@@ -27,11 +27,13 @@ export default function AdminMembers() {
 }
 
 function Detail({ m, onClose, onChanged }: any) {
+  const { isAdmin, can } = useMe()
+  const soft = (p: any) => Promise.resolve(p).then((r: any) => r.data ?? (r.error ? [] : r.data)).catch(() => [])
   const { data } = useLoad(async () => ({
-    pays: await q(supabase.from('payments').select('*').eq('member_id', m.id).order('created_at', { ascending: false }).limit(10)),
-    res: await q(supabase.from('assessment_results').select('score,graded_at,assessments(title,max_score)').eq('member_id', m.id).order('graded_at', { ascending: false }).limit(10)),
-    vals: await q(supabase.from('level_validations').select('level_id,score_pct,decided_at').eq('member_id', m.id)),
-    sub: await q(supabase.from('subscriptions').select('paid_until').eq('member_id', m.id).maybeSingle()),
+    pays: can('finance') ? await soft(supabase.from('payments').select('*').eq('member_id', m.id).order('created_at', { ascending: false }).limit(10)) : [],
+    res: isAdmin ? await q(supabase.from('assessment_results').select('score,graded_at,assessments(title,max_score)').eq('member_id', m.id).order('graded_at', { ascending: false }).limit(10)) : [],
+    vals: isAdmin ? await q(supabase.from('level_validations').select('level_id,score_pct,decided_at').eq('member_id', m.id)) : [],
+    sub: can('finance') ? await q(supabase.from('subscriptions').select('paid_until').eq('member_id', m.id).maybeSingle()) : null,
   }))
   const [err, setErr] = useState('')
   async function upd(patch: any, msg: string) {
@@ -45,13 +47,13 @@ function Detail({ m, onClose, onChanged }: any) {
         <p>{m.email}<br />{m.phone} — {m.city ?? 'ville non précisée'}</p>
         <p>Niveau actuel : <b>{m.current_level}</b> — Statut : <b>{m.status}</b> — Abonnement jusqu’au : <b>{data?.sub?.paid_until ? day(data.sub.paid_until) : '—'}</b></p>
         <ErrorBox msg={err} />
-        <div className="grid grid-cols-2 gap-2">
+        {can('members_manage') && <div className="grid grid-cols-2 gap-2">
           {m.status !== 'active' && <button className="btn-primary !py-2" onClick={() => upd({ status: 'active' }, 'Réactiver ce compte ?')}>Réactiver</button>}
           {m.status === 'active' && <button className="btn-ghost !py-2" onClick={() => upd({ status: 'suspended' }, 'Suspendre ce compte ?')}>Suspendre</button>}
           {m.status !== 'deactivated' && <button className="btn-ghost !py-2 text-red-700" onClick={() => upd({ status: 'deactivated' }, 'Désactiver ce compte ? Les réalisations restent conservées.')}>Désactiver</button>}
-        </div>
-        <label className="block">Changer le niveau (correction exceptionnelle)
-          <select className="input mt-1" value={m.current_level} onChange={e => upd({ current_level: Number(e.target.value) }, `Placer ce membre au niveau ${e.target.value} ? Utilisez la validation officielle pour une progression normale.`)}>{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => <option key={i} value={i}>Niveau {i}</option>)}</select></label>
+        </div>}
+        {isAdmin && <label className="block">Changer le niveau (correction exceptionnelle)
+          <select className="input mt-1" value={m.current_level} onChange={e => upd({ current_level: Number(e.target.value) }, `Placer ce membre au niveau ${e.target.value} ? Utilisez la validation officielle pour une progression normale.`)}>{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => <option key={i} value={i}>Niveau {i}</option>)}</select></label>}
         <h3 className="font-semibold">Niveaux validés</h3>{data?.vals.length ? data.vals.map((v: any) => <p key={v.level_id}>Niveau {v.level_id} — {v.score_pct} % — {day(v.decided_at)}</p>) : <p className="text-slate-500">Aucun.</p>}
         <h3 className="font-semibold">Derniers résultats</h3>{data?.res.length ? data.res.map((r: any, i: number) => <p key={i}>{r.assessments?.title} : {r.score}/{r.assessments?.max_score}</p>) : <p className="text-slate-500">Aucun.</p>}
         <h3 className="font-semibold">Derniers paiements</h3>{data?.pays.length ? data.pays.map((p: any) => <p key={p.id}>{fc(p.amount_fc)} — {day(p.period_start)} <PayBadge s={p.status} /></p>) : <p className="text-slate-500">Aucun.</p>}

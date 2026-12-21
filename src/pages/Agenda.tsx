@@ -5,7 +5,7 @@ import { Badge, dt, Empty, ErrorBox, Field, Loading, Modal, notifyLevel, Page, q
 const KINDS: any = { course: 'Cours', online: 'Séance en ligne', onsite: 'Séance en présentiel', exam: 'Examen', deadline: 'Date limite', presentation: 'Présentation de projet', meeting: 'Réunion', event: 'Événement' }
 
 export default function Agenda() {
-  const { profile: p, isAdmin, isTrainer } = useMe()
+  const { profile: p, isAdmin, isTrainer, can } = useMe()
   const [past, setPast] = useState(false); const [open, setOpen] = useState(false)
   const { data, loading, error, reload } = useLoad(() => {
     const now = new Date().toISOString()
@@ -14,7 +14,7 @@ export default function Agenda() {
     return q(qy.limit(100))
   }, [past])
   return (
-    <Page title="Agenda" actions={(isAdmin || isTrainer) && <button className="btn-primary !px-4 !py-2" onClick={() => setOpen(true)}>+ Événement</button>}>
+    <Page title="Agenda" actions={(isAdmin || isTrainer || can('agenda')) && <button className="btn-primary !px-4 !py-2" onClick={() => setOpen(true)}>+ Événement</button>}>
       <div className="flex gap-2"><button className={past ? 'btn-ghost flex-1' : 'btn-primary flex-1'} onClick={() => setPast(false)}>À venir</button><button className={past ? 'btn-primary flex-1' : 'btn-ghost flex-1'} onClick={() => setPast(true)}>Passés</button></div>
       <ErrorBox msg={error} />
       {loading ? <Loading /> : !data?.length ? <Empty text="Aucun événement." /> : data.map((e: any) => (
@@ -26,7 +26,7 @@ export default function Agenda() {
           {e.meeting_url && <a className="text-sm font-semibold text-ta underline" href={e.meeting_url} target="_blank" rel="noreferrer">Rejoindre la réunion</a>}
           {e.description && <p className="text-sm text-slate-600">{e.description}</p>}
         </div>))}
-      {open && <EventForm onClose={() => setOpen(false)} onDone={() => { setOpen(false); reload() }} meId={p.id} isAdmin={isAdmin} />}
+      {open && <EventForm onClose={() => setOpen(false)} onDone={() => { setOpen(false); reload() }} meId={p.id} isAdmin={isAdmin || can('agenda')} />}
     </Page>)
 }
 

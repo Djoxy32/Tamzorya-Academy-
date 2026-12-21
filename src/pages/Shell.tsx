@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { BookOpen, CalendarDays, Home, LayoutDashboard, Menu, MessageSquare } from 'lucide-react'
+import { Briefcase, CalendarDays, Home, LayoutDashboard, Menu, MessageSquare, Wrench } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { Loading, MeCtx, today } from './ui'
 
 const learnerNav = [
-  { to: '/app', label: 'Accueil', icon: Home, end: true }, { to: '/app/cours', label: 'Cours', icon: BookOpen },
+  { to: '/app', label: 'Accueil', icon: Home, end: true }, { to: '/app/cours', label: 'Ateliers', icon: Wrench },
   { to: '/app/messages', label: 'Messages', icon: MessageSquare, msg: true }, { to: '/app/agenda', label: 'Agenda', icon: CalendarDays },
   { to: '/app/plus', label: 'Plus', icon: Menu },
+]
+const staffNav = [
+  { to: '/app', label: 'Accueil', icon: Home, end: true }, { to: '/app/messages', label: 'Messages', icon: MessageSquare, msg: true },
+  { to: '/app/poste', label: 'Mon poste', icon: Briefcase }, { to: '/app/agenda', label: 'Agenda', icon: CalendarDays },
+  { to: '/app/plus', label: 'Profil', icon: Menu },
 ]
 const founderNav = [
   { to: '/app', label: 'Tableau', icon: Home, end: true }, { to: '/app/messages', label: 'Messages', icon: MessageSquare, msg: true },
@@ -23,8 +28,11 @@ export default function Shell() {
   const [paidUntil, setPaidUntil] = useState<string | null>(null)
   const [unread, setUnread] = useState(0)
   const [unreadMsgs, setUnreadMsgs] = useState(0)
+  const [perms, setPerms] = useState<string[]>([]); const [posts, setPosts] = useState<string[]>([])
   const reload = useCallback(async () => {
     const { data: p } = await supabase.from('profiles').select('*').eq('id', uid).single(); setProfile(p)
+    const pm = await supabase.rpc('my_permissions'); setPerms((pm.data as string[]) ?? [])
+    const ps = await supabase.from('staff_assignments').select('staff_positions(name)').eq('user_id', uid).eq('is_active', true); setPosts((ps.data ?? []).map((x: any) => x.staff_positions?.name).filter(Boolean))
     const { data: s } = await supabase.from('subscriptions').select('paid_until').eq('member_id', uid).maybeSingle(); setPaidUntil(s?.paid_until ?? null)
   }, [uid])
   const refreshBadges = useCallback(async () => {
@@ -35,8 +43,8 @@ export default function Shell() {
   if (!profile) return <Loading />
   const isAdmin = roles.includes('admin')
   const active = !!paidUntil && paidUntil >= today()
-  const me = { profile, roles, paidUntil, active, unread, unreadMsgs, reload: async () => { await reload(); await refreshBadges() }, refreshBadges, isAdmin, isTrainer: roles.includes('trainer') }
-  const nav = isAdmin ? founderNav : learnerNav
+  const me = { profile, roles, paidUntil, active, unread, unreadMsgs, reload: async () => { await reload(); await refreshBadges() }, refreshBadges, isAdmin, isStaff: profile.account_type === 'staff', posts, perms, can: (p: string) => isAdmin || perms.includes(p), isTrainer: roles.includes('trainer') }
+  const nav = isAdmin ? founderNav : profile.account_type === 'staff' ? staffNav : learnerNav
   return (
     <MeCtx.Provider value={me}>
       <div className="mx-auto min-h-screen max-w-md pb-24">

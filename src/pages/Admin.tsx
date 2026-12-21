@@ -7,9 +7,10 @@ import AdminFinance from './AdminFinance'
 import AdminContent from './AdminContent'
 import AdminAssess from './AdminAssess'
 import AdminProjects from './AdminProjects'
+import AdminPostes from './AdminPostes'
 import { dt, Empty, ErrorBox, fc, Loading, Page, q, useLoad, useMe } from './ui'
 
-const TABS: [string, string][] = [['membres', 'Membres'], ['equipe', 'Encadreurs'], ['finance', 'Finance'], ['contenu', 'Contenu'], ['evals', 'Évaluations'], ['projets', 'Projets'], ['params', 'Paramètres'], ['audit', 'Audit']]
+const TABS: [string, string][] = [['membres', 'Membres'], ['equipe', 'Encadreurs'], ['finance', 'Finance'], ['contenu', 'Ateliers'], ['evals', 'Évaluations'], ['projets', 'Projets'], ['postes', 'Postes'], ['params', 'Paramètres'], ['audit', 'Audit']]
 
 export default function Admin() {
   const { isAdmin } = useMe()
@@ -24,6 +25,7 @@ export default function Admin() {
       {tab === 'contenu' && <AdminContent />}
       {tab === 'evals' && <AdminAssess />}
       {tab === 'projets' && <AdminProjects />}
+      {tab === 'postes' && <AdminPostes />}
       {tab === 'params' && <Settings />}
       {tab === 'audit' && <Audit />}
     </Page>)

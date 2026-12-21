@@ -47,11 +47,12 @@ function Record() {
   const [m, setM] = useState<any>(null); const [weeks, setWeeks] = useState(1); const [method, setMethod] = useState(METHODS[0]); const [ref, setRef] = useState(''); const [err, setErr] = useState(''); const [ok, setOk] = useState('')
   async function save() {
     setErr(''); setOk('')
-    if (!ref.trim()) return setErr('La référence de transaction est obligatoire (traçabilité).')
+    const cash = method === 'Espèces'
+    if (!cash && !ref.trim()) return setErr('La référence de la transaction Mobile Money est obligatoire (traçabilité).')
     const { data: sub } = await supabase.from('subscriptions').select('paid_until').eq('member_id', m.id).maybeSingle()
     const start = sub?.paid_until && sub.paid_until >= today() ? addDays(sub.paid_until, 1) : today()
     if (!confirm(`Enregistrer un paiement CONFIRMÉ de ${fc(weeks * 5000)} pour ${fullName(m)} ?`)) return
-    const { error } = await supabase.from('payments').insert({ member_id: m.id, amount_fc: weeks * 5000, currency: 'CDF', period_start: start, period_end: addDays(start, weeks * 7 - 1), method, reference: ref.trim(), status: 'confirmed' })
+    const { error } = await supabase.from('payments').insert({ member_id: m.id, amount_fc: weeks * 5000, currency: 'CDF', period_start: start, period_end: addDays(start, weeks * 7 - 1), method, reference: ref.trim() || (cash ? 'ESP-' + today() : null), note: cash ? 'Espèces reçues en main propre' : null, status: 'confirmed' })
     if (error) return setErr(error.message)
     await notifyUser(m.id, 'payment_confirmed', 'Paiement confirmé', `Abonnement prolongé de ${weeks} semaine(s).`)
     setOk('Paiement enregistré et confirmé.'); setM(null); setRef('')
@@ -60,7 +61,7 @@ function Record() {
     {m ? <><p className="text-sm"><b>{fullName(m)}</b> — {m.phone}</p>
       <select className="input" value={weeks} onChange={e => setWeeks(Number(e.target.value))}>{[1, 2, 3, 4, 8, 12].map(n => <option key={n} value={n}>{n} semaine(s) — {fc(n * 5000)}</option>)}</select>
       <select className="input" value={method} onChange={e => setMethod(e.target.value)}>{METHODS.map(x => <option key={x}>{x}</option>)}</select>
-      <input className="input" placeholder="Référence de transaction / reçu" value={ref} onChange={e => setRef(e.target.value)} />
+      <input className="input" placeholder={method === 'Espèces' ? 'N° de reçu (facultatif pour les espèces)' : 'Référence de la transaction (obligatoire)'} value={ref} onChange={e => setRef(e.target.value)} />
       <ErrorBox msg={err} /><div className="grid grid-cols-2 gap-2"><button className="btn-primary" onClick={save}>Enregistrer</button><button className="btn-ghost" onClick={() => setM(null)}>Annuler</button></div></>
       : <MemberPicker onPick={setM} />}
     {ok && <p className="text-sm text-green-700">{ok}</p>}
@@ -69,7 +70,7 @@ function Record() {
 
 function Due() {
   const { data, loading } = useLoad(async () => ({
-    ms: await q(supabase.from('profiles').select('id,first_name,last_name,phone,current_level').eq('status', 'active').neq('account_type', 'founder').order('last_name').limit(500)),
+    ms: await q(supabase.from('profiles').select('id,first_name,last_name,phone,current_level').eq('status', 'active').eq('account_type', 'member').order('last_name').limit(500)),
     subs: await q(supabase.from('subscriptions').select('member_id,paid_until')),
   }))
   const [msg, setMsg] = useState('')

@@ -5,12 +5,13 @@ import { useAuth } from '../lib/auth'
 import { Avatar, ErrorBox, fullName, Page, uploadFile, useMe } from './ui'
 
 export default function More() {
-  const { profile: p, isAdmin, isTrainer, unread, reload } = useMe()
+  const { profile: p, isAdmin, isStaff, isTrainer, unread, reload } = useMe()
   const { signOut } = useAuth(); const nav = useNavigate()
   const [f, setF] = useState({ phone: p.phone, city: p.city ?? '' }); const [msg, setMsg] = useState(''); const [err, setErr] = useState('')
   const links: [string, string][] = [['/app/evaluations', '📝 Évaluations et résultats'], ['/app/paiements', '💳 Paiements et abonnement'], ['/app/portfolio', '🗂️ Mon portfolio'], ['/app/projets', '🤝 Mes projets partenaires'], ['/app/certificats', '🎓 Mes certificats'], ['/app/notifications', `🔔 Notifications${unread ? ` (${unread})` : ''}`]]
   if (isTrainer) links.unshift(['/app/encadreur', '👨‍🏫 Espace encadreur'])
   if (isAdmin) { links.length = 0; links.push(['/app/admin', '🛠️ Gestion'], ['/app/notifications', `🔔 Notifications${unread ? ` (${unread})` : ''}`]) }
+  if (isStaff) { links.length = 0; links.push(['/app/poste', '💼 Mon espace de travail'], ['/app/notifications', `🔔 Notifications${unread ? ` (${unread})` : ''}`]) }
   async function save(e: FormEvent) {
     e.preventDefault(); setErr(''); setMsg('')
     const { error } = await supabase.from('profiles').update({ phone: f.phone.trim(), city: f.city.trim() }).eq('id', p.id)
