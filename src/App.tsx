@@ -20,6 +20,7 @@ import Certificates from './pages/Certificates'
 import Notifications from './pages/Notifications'
 import Trainer from './pages/Trainer'
 import Admin from './pages/Admin'
+import Poste from './pages/Poste'
 import ErrorBoundary from './pages/ErrorBoundary'
 
 const seen = () => localStorage.getItem('ta_onboarded') === '1'
@@ -54,6 +55,7 @@ export default function App() {
         <Route path="notifications" element={<Notifications />} />
         <Route path="encadreur" element={<Trainer />} />
         <Route path="admin" element={<Admin />} />
+        <Route path="poste" element={<Poste />} />
       </Route>
       <Route path="*" element={<Navigate to="/" />} />
     </Routes>
