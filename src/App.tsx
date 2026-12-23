@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './lib/auth'
 import { configured } from './lib/supabase'
@@ -8,22 +9,22 @@ import ForgotPassword from './pages/ForgotPassword'
 import VerifyCertificate from './pages/VerifyCertificate'
 import Shell from './pages/Shell'
 import Home from './pages/Home'
-import Messages from './pages/Messages'
+const Messages = lazy(() => import('./pages/Messages'))
 import Agenda from './pages/Agenda'
 import More from './pages/More'
-import Assessments from './pages/Assessments'
+const Assessments = lazy(() => import('./pages/Assessments'))
 import Payments from './pages/Payments'
 import Portfolio, { PublicPortfolio } from './pages/Portfolio'
-import MyProjects from './pages/MyProjects'
-import Certificates from './pages/Certificates'
+const MyProjects = lazy(() => import('./pages/MyProjects'))
+const Certificates = lazy(() => import('./pages/Certificates'))
 import Notifications from './pages/Notifications'
-import Trainer from './pages/Trainer'
-import Admin from './pages/Admin'
+const Trainer = lazy(() => import('./pages/Trainer'))
+const Admin = lazy(() => import('./pages/Admin'))
 import Parcours from './pages/Parcours'
 import Travail from './pages/Travail'
 import Ateliers from './pages/Ateliers'
 import Offers from './pages/Offers'
-import Poste from './pages/Poste'
+const Poste = lazy(() => import('./pages/Poste'))
 import ErrorBoundary from './pages/ErrorBoundary'
 
 const seen = () => localStorage.getItem('ta_onboarded') === '1'
@@ -34,6 +35,7 @@ export default function App() {
   if (loading) return <div className="grid min-h-screen place-items-center text-ta-dark">Chargement…</div>
   return (
     <ErrorBoundary>
+    <Suspense fallback={<div className="grid min-h-screen place-items-center text-ta-dark">Chargement…</div>}>
     <Routes>
       <Route path="/" element={session ? <Navigate to="/app" /> : seen() ? <Navigate to="/connexion" /> : <Navigate to="/bienvenue" />} />
       <Route path="/bienvenue" element={<Onboarding />} />
@@ -67,6 +69,7 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" />} />
     </Routes>
+    </Suspense>
     </ErrorBoundary>
   )
 }
