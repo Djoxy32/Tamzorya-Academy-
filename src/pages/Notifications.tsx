@@ -1,7 +1,7 @@
 import { supabase } from '../lib/supabase'
 import { dt, Empty, ErrorBox, Loading, Page, q, useLoad, useMe } from './ui'
 
-const TYPES: any = { new_course: 'Nouveau cours', new_session: 'Nouvelle séance', payment_reminder: 'Rappel de paiement', subscription_expiring: 'Abonnement expirant', new_exam: 'Nouvel examen', result: 'Résultat disponible', level_validated: 'Niveau validé', announcement: 'Nouvelle annonce', project_opportunity: 'Nouvelle opportunité de projet', certificate: 'Certificat disponible' }
+const TYPES: any = { new_course: 'Nouvel atelier', new_session: 'Nouvelle séance', payment_reminder: 'Rappel de paiement', subscription_expiring: 'Abonnement expirant', new_exam: 'Nouvel examen', result: 'Résultat disponible', level_validated: 'Niveau validé', announcement: 'Nouvelle annonce', project_opportunity: 'Nouvelle opportunité de projet', certificate: 'Certificat disponible' }
 
 export default function Notifications() {
   const { profile: p, reload: reloadMe } = useMe()

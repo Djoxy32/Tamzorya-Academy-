@@ -45,6 +45,8 @@ function Detail({ m, onClose, onChanged }: any) {
     <Modal title={fullName(m)} onClose={onClose}>
       <div className="space-y-3 text-sm">
         <p>{m.email}<br />{m.phone} — {m.city ?? 'ville non précisée'}</p>
+        <p>Option : <b>{m.track === 'software' ? 'Web Binaire' : m.track === 'hardware' ? 'Forge' : '—'}</b></p>
+        {can('members_manage') && <label className="block">Option de parcours (décision de l’administration)<select className="input mt-1" value={m.track ?? ''} onChange={e => e.target.value && upd({ track: e.target.value }, 'Changer l’option de parcours de ce membre ?')}><option value="">—</option><option value="software">Web Binaire</option><option value="hardware">Forge</option></select></label>}
         <p>Niveau actuel : <b>{m.current_level}</b> — Statut : <b>{m.status}</b> — Abonnement jusqu’au : <b>{data?.sub?.paid_until ? day(data.sub.paid_until) : '—'}</b></p>
         <ErrorBox msg={err} />
         {can('members_manage') && <div className="grid grid-cols-2 gap-2">

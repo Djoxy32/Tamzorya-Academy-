@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { Report } from './Trainer'
+import { ReceiptView } from './Payments'
 import { addDays, day, downloadCsv, Empty, ErrorBox, fc, FileLink, fullName, Loading, MemberPicker, notifyUser, PayBadge, q, today, useLoad, useMe } from './ui'
 
 const METHODS = ['M-Pesa', 'Airtel Money', 'Orange Money', 'Espèces', 'Autre']
@@ -16,10 +17,10 @@ export default function AdminFinance() {
 
 function Confirm() {
   const [st, setSt] = useState('pending')
-  const { data, loading, error, reload } = useLoad(() => q(supabase.from('payments').select('*,profiles(first_name,last_name,phone)').eq('status', st).order('created_at', { ascending: false }).limit(50)), [st])
-  const [err, setErr] = useState('')
+  const { data, loading, error, reload } = useLoad(() => q(supabase.from('payments').select('*,profiles(first_name,last_name,phone),receipts(*)').eq('status', st).order('created_at', { ascending: false }).limit(50)), [st])
+  const [err, setErr] = useState(''); const [rc, setRc] = useState<any>(null)
   async function set(p: any, status: string) {
-    const label: any = { confirmed: 'CONFIRMER ce paiement (vérifié et reçu)', failed: 'marquer ce paiement comme ÉCHOUÉ', cancelled: 'ANNULER ce paiement', refunded: 'marquer ce paiement comme REMBOURSÉ' }
+    const label: any = { confirmed: 'CONFIRMER ce paiement (vérifié et reçu)', failed: 'REFUSER ce paiement', cancelled: 'ANNULER ce paiement', refunded: 'marquer ce paiement comme REMBOURSÉ' }
     if (!confirm(`Voulez-vous ${label[status]} — ${fc(p.amount_fc)} ?`)) return
     let note = p.note
     if (status === 'refunded' || status === 'cancelled' || status === 'failed') { note = prompt('Motif (obligatoire) :') ?? ''; if (!note.trim()) return }
@@ -29,43 +30,46 @@ function Confirm() {
     reload()
   }
   return (<div className="space-y-2">
-    <select className="input" value={st} onChange={e => setSt(e.target.value)}><option value="pending">En attente</option><option value="confirmed">Confirmés (remboursement possible)</option><option value="failed">Échoués</option><option value="cancelled">Annulés</option><option value="refunded">Remboursés</option></select>
+    <select className="input" value={st} onChange={e => setSt(e.target.value)}><option value="pending">En attente</option><option value="confirmed">Confirmés (remboursement possible)</option><option value="failed">Refusés</option><option value="cancelled">Annulés</option><option value="refunded">Remboursés</option></select>
     <ErrorBox msg={error || err} />
     {loading ? <Loading /> : !data?.length ? <Empty text="Aucun paiement." /> : data.map((p: any) => (
       <div key={p.id} className="card space-y-1 text-sm"><div className="flex items-center justify-between"><b>{fullName(p.profiles)}</b><PayBadge s={p.status} /></div>
         <p>{fc(p.amount_fc)} — {p.method} — réf. {p.reference ?? '—'}</p><p className="text-slate-500">{day(p.period_start)} → {day(p.period_end)} — {p.profiles?.phone}</p>{p.note && <p className="text-xs">Note : {p.note}</p>}
         {p.proof_path && <FileLink bucket="payment-proofs" path={p.proof_path} label="Voir la preuve" />}
         <div className="flex flex-wrap gap-2 pt-1">
-          {p.status === 'pending' && <><button className="btn-primary !px-3 !py-2" onClick={() => set(p, 'confirmed')}>Confirmer</button><button className="btn-ghost !px-3 !py-2" onClick={() => set(p, 'failed')}>Échoué</button><button className="btn-ghost !px-3 !py-2" onClick={() => set(p, 'cancelled')}>Annuler</button></>}
-          {p.status === 'confirmed' && <button className="btn-ghost !px-3 !py-2" onClick={() => set(p, 'refunded')}>Rembourser</button>}
+          {p.status === 'pending' && <><button className="btn-primary !px-3 !py-2" onClick={() => set(p, 'confirmed')}>Confirmer</button><button className="btn-ghost !px-3 !py-2" onClick={() => set(p, 'failed')}>Refuser</button><button className="btn-ghost !px-3 !py-2" onClick={() => set(p, 'cancelled')}>Annuler</button></>}
+          {p.status === 'confirmed' && <button className="btn-ghost !px-3 !py-2" onClick={() => set(p, 'refunded')}>Rembourser</button>}{p.receipts && <button className="btn-ghost !px-3 !py-2" onClick={() => setRc(p)}>🧾 Reçu</button>}
         </div></div>))}
+    {rc && <ReceiptView r={rc.receipts} holder={fullName(rc.profiles)} status={rc.status} onClose={() => setRc(null)} />}
     <p className="text-xs text-slate-500">Règles de remboursement : non définies dans la politique financière (point à clarifier) — chaque remboursement est tracé avec son motif.</p>
   </div>)
 }
 
 function Record() {
-  const [m, setM] = useState<any>(null); const [weeks, setWeeks] = useState(1); const [method, setMethod] = useState(METHODS[0]); const [ref, setRef] = useState(''); const [err, setErr] = useState(''); const [ok, setOk] = useState('')
+  const [m, setM] = useState<any>(null); const [planId, setPlanId] = useState(''); const [cur, setCur] = useState('CDF'); const [method, setMethod] = useState(METHODS[0]); const [ref, setRef] = useState(''); const [err, setErr] = useState(''); const [ok, setOk] = useState('')
+  const { data: plans } = useLoad(() => q(supabase.from('subscription_plans').select('*').eq('is_active', true).order('position')))
+  const plan = (plans ?? []).find((x: any) => x.id === (planId || plans?.[0]?.id))
   async function save() {
     setErr(''); setOk('')
     const cash = method === 'Espèces'
+    if (!plan) return setErr('Aucune formule disponible.')
     if (!cash && !ref.trim()) return setErr('La référence de la transaction Mobile Money est obligatoire (traçabilité).')
-    const { data: sub } = await supabase.from('subscriptions').select('paid_until').eq('member_id', m.id).maybeSingle()
-    const start = sub?.paid_until && sub.paid_until >= today() ? addDays(sub.paid_until, 1) : today()
-    if (!confirm(`Enregistrer un paiement CONFIRMÉ de ${fc(weeks * 5000)} pour ${fullName(m)} ?`)) return
-    const { error } = await supabase.from('payments').insert({ member_id: m.id, amount_fc: weeks * 5000, currency: 'CDF', period_start: start, period_end: addDays(start, weeks * 7 - 1), method, reference: ref.trim() || (cash ? 'ESP-' + today() : null), note: cash ? 'Espèces reçues en main propre' : null, status: 'confirmed' })
+    if (!confirm(`Enregistrer un paiement CONFIRMÉ (${plan.name_fr}) pour ${fullName(m)} ?`)) return
+    const { error } = await supabase.from('payments').insert({ member_id: m.id, plan_id: plan.id, currency: cur, amount_fc: plan.price_cdf, period_start: today(), period_end: today(), method, reference: ref.trim() || (cash ? 'ESP-' + today() : null), note: cash ? 'Espèces reçues en main propre' : null, status: 'confirmed' })
     if (error) return setErr(error.message)
-    await notifyUser(m.id, 'payment_confirmed', 'Paiement confirmé', `Abonnement prolongé de ${weeks} semaine(s).`)
-    setOk('Paiement enregistré et confirmé.'); setM(null); setRef('')
+    await notifyUser(m.id, 'payment_confirmed', 'Paiement confirmé', plan.name_fr)
+    setOk('Paiement enregistré, confirmé, reçu généré.'); setM(null); setRef('')
   }
   return (<div className="card space-y-3"><h2 className="font-semibold">Enregistrer un paiement reçu</h2>
     {m ? <><p className="text-sm"><b>{fullName(m)}</b> — {m.phone}</p>
-      <select className="input" value={weeks} onChange={e => setWeeks(Number(e.target.value))}>{[1, 2, 3, 4, 8, 12].map(n => <option key={n} value={n}>{n} semaine(s) — {fc(n * 5000)}</option>)}</select>
+      <select className="input" value={plan?.id ?? ''} onChange={e => { setPlanId(e.target.value); setCur('CDF') }}>{(plans ?? []).map((x: any) => <option key={x.id} value={x.id}>{x.name_fr} — {fc(x.price_cdf)}{x.price_usd ? ` / ${x.price_usd} USD` : ''}</option>)}</select>
+      {plan?.price_usd && <div className="grid grid-cols-2 gap-2">{['CDF', 'USD'].map(c => <button key={c} onClick={() => setCur(c)} className={cur === c ? 'btn-primary !py-2' : 'btn-ghost !py-2'}>Payé en {c}</button>)}</div>}
       <select className="input" value={method} onChange={e => setMethod(e.target.value)}>{METHODS.map(x => <option key={x}>{x}</option>)}</select>
       <input className="input" placeholder={method === 'Espèces' ? 'N° de reçu (facultatif pour les espèces)' : 'Référence de la transaction (obligatoire)'} value={ref} onChange={e => setRef(e.target.value)} />
       <ErrorBox msg={err} /><div className="grid grid-cols-2 gap-2"><button className="btn-primary" onClick={save}>Enregistrer</button><button className="btn-ghost" onClick={() => setM(null)}>Annuler</button></div></>
       : <MemberPicker onPick={setM} />}
     {ok && <p className="text-sm text-green-700">{ok}</p>}
-    <p className="text-xs text-slate-500">Montant calculé avec 5 000 FC/semaine. Aucune intégration Mobile Money n’existe : la validation est manuelle.</p></div>)
+    <p className="text-xs text-slate-500">Montant et période sont calculés côté serveur selon la formule. Aucune intégration Mobile Money automatique : validation manuelle.</p></div>)
 }
 
 function Due() {

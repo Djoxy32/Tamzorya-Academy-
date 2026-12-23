@@ -1,6 +1,10 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import AdminContent from './AdminContent'
+import AdminOffers from './AdminOffers'
+import AdminPostes from './AdminPostes'
+import AdminWorkshops from './AdminWorkshops'
+import AdminWorks from './AdminWorks'
+import Grader from './Grader'
 import AdminFinance from './AdminFinance'
 import AdminMembers from './AdminMembers'
 import AdminProjects from './AdminProjects'
@@ -12,8 +16,12 @@ export default function Poste() {
   const mods = [
     { k: 'finance', l: 'Finance', ok: can('finance'), C: AdminFinance },
     { k: 'membres', l: 'Membres', ok: can('members_view') || can('members_manage'), C: AdminMembers },
-    { k: 'ateliers', l: 'Ateliers', ok: can('content'), C: AdminContent },
+    { k: 'corrections', l: 'Corrections', ok: can('works_review') || isAdmin, C: Grader },
+    { k: 'travaux', l: 'Travaux', ok: can('content'), C: AdminWorks },
+    { k: 'ateliers', l: 'Ateliers', ok: can('workshops'), C: AdminWorkshops },
+    { k: 'offres', l: 'Offres', ok: can('offers'), C: AdminOffers },
     { k: 'projets', l: 'Projets', ok: can('projects'), C: AdminProjects },
+    { k: 'personnel', l: 'Personnel', ok: can('staff_manage'), C: () => <AdminPostes limited /> },
   ].filter(m => m.ok)
   const [sp] = useSearchParams()
   const [tab, setTab] = useState(sp.get('tab') || mods[0]?.k)

@@ -3,34 +3,42 @@ import { supabase } from '../lib/supabase'
 import { Badge, Empty, ErrorBox, Field, fullName, Loading, MemberPicker, Modal, q, useLoad, useMe } from './ui'
 
 const PERMS: [string, string][] = [
-  ['finance', 'Finance : confirmer et saisir les paiements, échéances, répartitions, dépenses, rapports'],
+  ['finance', 'Finance : paiements, reçus, échéances, répartitions, dépenses, rapports'],
   ['members_view', 'Voir la liste et les fiches des membres'],
-  ['members_manage', 'Suspendre / réactiver des comptes'],
+  ['members_manage', 'Suspendre / réactiver des comptes, gérer l’option de parcours'],
+  ['works_review', 'Corriger et valider les travaux soumis'],
+  ['content', 'Gérer les niveaux et les travaux (créer, modifier, publier)'],
+  ['workshops', 'Gérer les ateliers (séances, formateurs, participants)'],
   ['agenda', 'Créer et modifier les événements de l’agenda'],
-  ['announcements', 'Envoyer des annonces (diffusion)'],
-  ['content', 'Gérer les ateliers (créer, modifier, publier)'],
+  ['announcements', 'Envoyer des annonces et notifications (diffusion)'],
+  ['offers', 'Gérer les offres (stages, emplois, prestations) et candidatures'],
   ['projects', 'Gérer les projets partenaires'],
+  ['stats_view', 'Voir les statistiques générales'],
+  ['staff_manage', 'Affecter le personnel aux postes (sans modifier les permissions)'],
 ]
 const PRESETS: any[] = [
-  { name: 'Secrétaire', description: 'Accueil des membres, suivi des comptes, agenda et annonces.', permissions: ['members_view', 'members_manage', 'agenda', 'announcements'] },
-  { name: 'Caissier(ère)', description: 'Encaissement et confirmation des paiements.', permissions: ['finance', 'members_view'] },
-  { name: 'Responsable des ateliers', description: 'Préparation et publication des ateliers.', permissions: ['content', 'agenda', 'announcements'] },
-  { name: 'Gestionnaire de projets', description: 'Suivi des projets partenaires.', permissions: ['projects', 'members_view'] },
+  { name: 'Administrateur', description: 'Gestion des membres, des niveaux et travaux, des activités et des contenus.', permissions: ['members_view', 'members_manage', 'content', 'works_review', 'workshops', 'agenda', 'announcements', 'offers', 'stats_view'] },
+  { name: 'Secrétaire', description: 'Inscriptions, suivi administratif, dossiers et communication administrative.', permissions: ['members_view', 'members_manage', 'agenda', 'announcements'] },
+  { name: 'Caissier', description: 'Paiements, preuves, confirmations, reçus et suivi des abonnements.', permissions: ['finance', 'members_view'] },
+  { name: 'Coordinateur pédagogique', description: 'Supervision des niveaux, des formateurs et de la progression.', permissions: ['works_review', 'workshops', 'members_view', 'stats_view', 'agenda'] },
+  { name: 'Responsable de communication', description: 'Annonces, actualités, notifications et offres.', permissions: ['announcements', 'agenda', 'offers'] },
+  { name: 'Responsable des ressources humaines', description: 'Collaborateurs, affectations et suivi administratif du personnel.', permissions: ['staff_manage', 'members_view'] },
 ]
 
-export default function AdminPostes() {
+export default function AdminPostes({ limited }: { limited?: boolean }) {
   const { profile: me } = useMe()
   const [form, setForm] = useState<any>(null); const [assign, setAssign] = useState<any>(null); const [err, setErr] = useState('')
   const { data, loading, error, reload } = useLoad(async () => ({
     pos: await q(supabase.from('staff_positions').select('*').order('name')),
     asg: await q(supabase.from('staff_assignments').select('*,profiles(first_name,last_name,phone)')),
   }))
+  async function suspend(a: any) { const { error } = await supabase.from('staff_assignments').update({ is_active: !a.is_active }).eq('id', a.id); if (error) setErr(error.message); reload() }
   async function unassign(a: any) { if (!confirm(`Retirer ${fullName(a.profiles)} de ce poste ? Son compte redeviendra un compte apprenant.`)) return; const { error } = await supabase.from('staff_assignments').delete().eq('id', a.id); if (error) setErr(error.message); reload() }
   async function del(p: any) { if (!confirm(`Supprimer le poste « ${p.name} » ?`)) return; const { error } = await supabase.from('staff_positions').delete().eq('id', p.id); if (error) setErr(error.message.includes('foreign') ? 'Retirez d’abord les personnes affectées à ce poste.' : error.message); reload() }
   async function toggle(p: any) { await supabase.from('staff_positions').update({ is_active: !p.is_active }).eq('id', p.id); reload() }
   if (loading || !data) return <Loading />
   return (<div className="space-y-3"><ErrorBox msg={error || err} />
-    <button className="btn-primary w-full" onClick={() => setForm({})}>+ Créer un poste</button>
+    {!limited && <button className="btn-primary w-full" onClick={() => setForm({})}>+ Créer un poste</button>}
     <p className="text-xs text-slate-500">Chaque titulaire a un espace de travail dédié, limité aux permissions de son poste. Son compte passe en « équipe » : il ne voit plus l’espace apprenant et n’est plus compté parmi les apprenants.</p>
     {!data.pos.length && <Empty text="Aucun poste. Créez-en un (secrétaire, caissier…) à partir d’un modèle ou de zéro." />}
     {data.pos.map((p: any) => (
@@ -38,8 +46,8 @@ export default function AdminPostes() {
         <div className="flex items-center justify-between"><b>{p.name}</b>{!p.is_active && <Badge tone="red">Désactivé</Badge>}</div>
         {p.description && <p className="text-slate-500">{p.description}</p>}
         <div className="flex flex-wrap gap-1">{p.permissions.map((k: string) => <Badge key={k} tone="blue">{PERMS.find(x => x[0] === k)?.[1].split(':')[0].split(' (')[0] ?? k}</Badge>)}{!p.permissions.length && <span className="text-xs text-slate-400">Aucune permission</span>}</div>
-        <div>{data.asg.filter((a: any) => a.position_id === p.id).map((a: any) => <p key={a.id} className="flex justify-between">👤 {fullName(a.profiles)} <button className="text-red-600" onClick={() => unassign(a)}>Retirer</button></p>)}</div>
-        <div className="flex flex-wrap gap-4 font-semibold text-ta"><button onClick={() => setAssign(p)}>+ Affecter</button><button onClick={() => setForm(p)}>Modifier</button><button onClick={() => toggle(p)}>{p.is_active ? 'Désactiver' : 'Réactiver'}</button><button className="text-red-600" onClick={() => del(p)}>Supprimer</button></div>
+        <div>{data.asg.filter((a: any) => a.position_id === p.id).map((a: any) => <p key={a.id} className="flex justify-between">👤 {fullName(a.profiles)}{!a.is_active && ' (suspendu)'} <span className="space-x-3"><button className="text-ta" onClick={() => suspend(a)}>{a.is_active ? 'Suspendre' : 'Réactiver'}</button><button className="text-red-600" onClick={() => unassign(a)}>Retirer</button></span></p>)}</div>
+        <div className="flex flex-wrap gap-4 font-semibold text-ta"><button onClick={() => setAssign(p)}>+ Affecter</button>{!limited && <><button onClick={() => setForm(p)}>Modifier</button><button onClick={() => toggle(p)}>{p.is_active ? 'Désactiver' : 'Réactiver'}</button><button className="text-red-600" onClick={() => del(p)}>Supprimer</button></>}</div>
       </div>))}
     {form && <PositionForm p={form} onClose={() => setForm(null)} onDone={() => { setForm(null); reload() }} />}
     {assign && <Modal title={`Affecter au poste « ${assign.name} »`} onClose={() => setAssign(null)}><div className="space-y-3">

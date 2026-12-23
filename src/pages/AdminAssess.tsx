@@ -91,10 +91,8 @@ function Validate() {
   return (<div className="space-y-3">{done && <p className="card text-sm text-green-700">{done}</p>}<ErrorBox msg={err} />
     {!m ? <><p className="text-sm text-slate-500">Choisissez le membre dont vous validez le niveau actuel.</p><MemberPicker onPick={pick} /></> : (
       <div className="card space-y-3 text-sm"><p><b>{fullName(m)}</b> — niveau {m.current_level}</p>
-        <div className="rounded-xl bg-slate-50 p-2"><p className="font-semibold">Suggestion calculée (pondérations indicatives 20/30/40/10)</p>
-          {sug?.components?.length ? sug.components.map((c: any) => <p key={c.component}>{COMP[c.component]} : {Math.round(c.avg_pct)} %</p>) : <p className="text-slate-500">Aucun résultat enregistré pour ce niveau.</p>}
-          {sug?.weighted_pct != null && <p>Total pondéré : <b>{sug.weighted_pct} %</b> (composantes couvertes : {sug.weights_used} % sur 100)</p>}</div>
-        <input className="input" type="number" min={0} max={100} placeholder="Score final décidé (%)" value={score} onChange={e => setScore(e.target.value)} />
+        <div className="rounded-xl bg-slate-50 p-2"><p className="font-semibold">Taux de réalisation des ateliers</p><p>{sug?.validated ?? 0} activité(s) validée(s) sur {sug?.total ?? 0} → <b>{sug?.weighted_pct ?? 0} %</b></p><p className="text-xs text-slate-500">Basé sur les preuves de travail validées, sans points.</p></div>
+        <input className="input" type="number" min={0} max={100} placeholder="Taux de réalisation retenu (%)" value={score} onChange={e => setScore(e.target.value)} />
         <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={ok} onChange={e => setOk(e.target.checked)} />Tous les livrables obligatoires sont remis, le membre a démontré comprendre sa contribution et aucune fraude n’est avérée.</label>
         <textarea className="input" rows={2} placeholder="Observations" value={notes} onChange={e => setNotes(e.target.value)} />
         <p className="text-xs text-slate-500">Seuil : 70 %. Une bonne note ne compense pas un livrable essentiel absent.</p>

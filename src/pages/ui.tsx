@@ -34,7 +34,7 @@ export const Field = ({ label, children }: any) => <label className="block text-
 
 const tones: any = { slate: 'bg-slate-100 text-slate-700', green: 'bg-green-100 text-green-800', amber: 'bg-amber-100 text-amber-800', red: 'bg-red-100 text-red-800', blue: 'bg-blue-100 text-blue-800' }
 export const Badge = ({ children, tone = 'slate' }: any) => <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tones[tone]}`}>{children}</span>
-export const PAY: any = { pending: ['En attente', 'amber'], confirmed: ['Confirmé', 'green'], failed: ['Échoué', 'red'], cancelled: ['Annulé', 'slate'], refunded: ['Remboursé', 'blue'] }
+export const PAY: any = { pending: ['En attente', 'amber'], confirmed: ['Confirmé', 'green'], failed: ['Refusé', 'red'], cancelled: ['Annulé', 'slate'], refunded: ['Remboursé', 'blue'] }
 export const PayBadge = ({ s }: any) => <Badge tone={PAY[s]?.[1]}>{PAY[s]?.[0] ?? s}</Badge>
 export const fullName = (p: any) => (p ? `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim() : '')
 

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
-import LessonReview from './LessonReview'
+import WorkReview from './WorkReview'
 import { Badge, day, Empty, ErrorBox, FileLink, fullName, Loading, notifyUser, q, useLoad, useMe } from './ui'
 
 function ExamGrader() {
@@ -58,9 +58,9 @@ function Card({ s, res, qs, keys, meId, onSaved }: any) {
 }
 
 export default function Grader() {
-  const [k, setK] = useState('preuves')
+  const [k, setK] = useState('works')
   return (<div className="space-y-3">
-    <div className="flex gap-2"><button className={k === 'preuves' ? 'btn-primary flex-1 !py-2' : 'btn-ghost flex-1 !py-2'} onClick={() => setK('preuves')}>Preuves (cours)</button><button className={k === 'exams' ? 'btn-primary flex-1 !py-2' : 'btn-ghost flex-1 !py-2'} onClick={() => setK('exams')}>Évaluations</button></div>
-    {k === 'preuves' ? <LessonReview /> : <ExamGrader />}
+    <div className="flex gap-2"><button className={k === 'works' ? 'btn-primary flex-1 !py-2' : 'btn-ghost flex-1 !py-2'} onClick={() => setK('works')}>Travaux</button><button className={k === 'exams' ? 'btn-primary flex-1 !py-2' : 'btn-ghost flex-1 !py-2'} onClick={() => setK('exams')}>Évaluations</button></div>
+    {k === 'works' ? <WorkReview /> : <ExamGrader />}
   </div>)
 }
