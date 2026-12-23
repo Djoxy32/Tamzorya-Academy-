@@ -8,7 +8,6 @@ import ForgotPassword from './pages/ForgotPassword'
 import VerifyCertificate from './pages/VerifyCertificate'
 import Shell from './pages/Shell'
 import Home from './pages/Home'
-import Courses from './pages/Courses'
 import Messages from './pages/Messages'
 import Agenda from './pages/Agenda'
 import More from './pages/More'
@@ -20,6 +19,10 @@ import Certificates from './pages/Certificates'
 import Notifications from './pages/Notifications'
 import Trainer from './pages/Trainer'
 import Admin from './pages/Admin'
+import Parcours from './pages/Parcours'
+import Travail from './pages/Travail'
+import Ateliers from './pages/Ateliers'
+import Offers from './pages/Offers'
 import Poste from './pages/Poste'
 import ErrorBoundary from './pages/ErrorBoundary'
 
@@ -42,7 +45,7 @@ export default function App() {
       <Route path="/portfolio/:id" element={<PublicPortfolio />} />
       <Route path="/app" element={session ? <Shell /> : <Navigate to="/connexion" />}>
         <Route index element={<Home />} />
-        <Route path="cours" element={<Courses />} />
+        <Route path="cours" element={<Navigate to="/app/parcours" />} />
         <Route path="groupe" element={<Navigate to="/app/messages" />} />
         <Route path="messages" element={<Messages />} />
         <Route path="agenda" element={<Agenda />} />
@@ -55,6 +58,11 @@ export default function App() {
         <Route path="notifications" element={<Notifications />} />
         <Route path="encadreur" element={<Trainer />} />
         <Route path="admin" element={<Admin />} />
+        <Route path="parcours" element={<Parcours />} />
+        <Route path="parcours/:level" element={<Parcours />} />
+        <Route path="travail/:id" element={<Travail />} />
+        <Route path="ateliers" element={<Ateliers />} />
+        <Route path="offres" element={<Offers />} />
         <Route path="poste" element={<Poste />} />
       </Route>
       <Route path="*" element={<Navigate to="/" />} />
