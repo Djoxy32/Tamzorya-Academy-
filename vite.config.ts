@@ -7,9 +7,9 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['images/*.webp', 'images/logo.png'],
+      includeAssets: ['icon-192.png', 'favicon.png'],
       manifest: {
-        name: 'TAMZORYA ACADEMY', short_name: 'TAMZ-ACA', lang: 'fr',
+        name: 'TAMZORYA ACADEMY', short_name: 'TAMZORYA', lang: 'fr',
         description: 'Apprendre • Pratiquer • Réussir — communauté d’apprentissage pratique du numérique.',
         theme_color: '#0b1f5c', background_color: '#ffffff', display: 'standalone', start_url: '/', scope: '/',
         icons: [
@@ -20,9 +20,13 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: '/index.html',
-        globPatterns: ['**/*.{js,css,html,png,webp,svg}'],
+        globPatterns: ['**/*.{js,css,html,svg}', 'icon-*.png'],
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // Jamais de cache des appels Supabase (données sensibles / financières)
-        runtimeCaching: [{ urlPattern: ({ url }) => url.hostname.endsWith('supabase.co'), handler: 'NetworkOnly' }]
+        runtimeCaching: [
+          { urlPattern: ({ url }) => url.hostname.endsWith('supabase.co'), handler: 'NetworkOnly' },
+          { urlPattern: ({ request }) => request.destination === 'image', handler: 'CacheFirst', options: { cacheName: 'ta-images', expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 30 } } }
+        ]
       }
     })
   ]
