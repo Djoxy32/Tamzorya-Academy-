@@ -50,14 +50,14 @@ function useLive(table: string, filter: string | undefined, load: () => void, ke
 }
 
 function GroupChat({ g, onBack }: any) {
-  const { profile: p, isAdmin, isTrainer } = useMe()
+  const { profile: p, isAdmin, isTrainer, refreshBadges } = useMe()
   const staff = isAdmin || isTrainer
   const [feed, setFeed] = useState<any[]>([]); const [body, setBody] = useState(''); const [ann, setAnn] = useState(false); const [reply, setReply] = useState<any>(null)
   const [file, setFile] = useState<File | null>(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
   const load = async () => {
     const { data, error } = await supabase.rpc('group_feed', { p_group: g.id })
     if (error) return setErr(error.message)
-    setFeed(data ?? []); supabase.rpc('mark_group_read', { p_group: g.id })
+    setFeed(data ?? []); supabase.rpc('mark_group_read', { p_group: g.id }).then(() => refreshBadges())
   }
   useLive('messages', `group_id=eq.${g.id}`, load, 'grp-' + g.id)
   async function send() {
@@ -101,7 +101,7 @@ function GroupChat({ g, onBack }: any) {
         {file && <p className="text-xs">📎 {file.name} — <button className="text-red-600" onClick={() => setFile(null)}>retirer</button></p>}
         <div className="flex items-end gap-2">
           <label className="cursor-pointer text-2xl">📎<input type="file" accept="image/*,application/pdf" className="hidden" onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>
-          <textarea className="input !py-2" rows={1} maxLength={4000} placeholder="Écrire un message…" value={body} onChange={e => setBody(e.target.value)} />
+          <input className="input min-w-0 flex-1 !py-2" maxLength={4000} placeholder="Écrire un message…" enterKeyHint="send" value={body} onChange={e => setBody(e.target.value)} onKeyDown={e => e.key === 'Enter' && send()} />
           <button className="btn-primary !px-4" disabled={busy} onClick={send}>Envoyer</button></div>
         {staff && !reply && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={ann} onChange={e => setAnn(e.target.checked)} />Publier comme annonce (notifie le niveau)</label>}
       </div>
@@ -131,12 +131,12 @@ function Inbox({ onOpen }: any) {
 }
 
 function DmChat({ other, onBack }: any) {
-  const { profile: p } = useMe()
+  const { profile: p, refreshBadges } = useMe()
   const [msgs, setMsgs] = useState<any[]>([]); const [body, setBody] = useState(''); const [err, setErr] = useState(''); const end = useRef<HTMLDivElement>(null)
   const load = async () => {
     const { data, error } = await supabase.from('direct_messages').select('*').or(`and(sender_id.eq.${p.id},recipient_id.eq.${other.id}),and(sender_id.eq.${other.id},recipient_id.eq.${p.id})`).order('created_at', { ascending: true }).limit(200)
     if (error) return setErr(error.message)
-    setMsgs(data ?? []); supabase.rpc('mark_dm_read', { p_other: other.id }); setTimeout(() => end.current?.scrollIntoView(), 50)
+    setMsgs(data ?? []); supabase.rpc('mark_dm_read', { p_other: other.id }).then(() => refreshBadges()); setTimeout(() => end.current?.scrollIntoView(), 50)
   }
   useLive('direct_messages', undefined, load, 'dm-' + other.id)
   async function send() {
@@ -152,7 +152,7 @@ function DmChat({ other, onBack }: any) {
         {!msgs.length && <Empty text="Aucun message. Écrivez le premier." />}
         {msgs.map(m => <div key={m.id} className={`flex ${m.sender_id === p.id ? 'justify-end' : ''}`}><div className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${m.sender_id === p.id ? 'bg-ta text-white' : 'bg-white'}`}><p className="whitespace-pre-wrap">{m.body}</p><p className={`text-[10px] ${m.sender_id === p.id ? 'text-blue-100' : 'text-slate-400'}`}>{dt(m.created_at)}</p></div></div>)}
         <div ref={end} /></div>
-      <div className="sticky bottom-16 flex items-end gap-2 border-t bg-white p-3"><textarea className="input !py-2" rows={1} maxLength={4000} placeholder="Votre message…" value={body} onChange={e => setBody(e.target.value)} /><button className="btn-primary !px-4" onClick={send}>Envoyer</button></div>
+      <div className="sticky bottom-16 flex items-end gap-2 border-t bg-white p-3"><input className="input min-w-0 flex-1 !py-2" maxLength={4000} placeholder="Votre message…" enterKeyHint="send" value={body} onChange={e => setBody(e.target.value)} onKeyDown={e => e.key === 'Enter' && send()} /><button className="btn-primary !px-4" onClick={send}>Envoyer</button></div>
     </div>)
 }
 

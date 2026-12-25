@@ -57,6 +57,10 @@ export default function Shell() {
   }, [uid])
   useEffect(() => { reload(); refreshBadges(); const t = setInterval(() => { refreshBadges(); reload() }, 25000); return () => clearInterval(t) }, [reload, refreshBadges])
   useEffect(() => {
+    const ch = supabase.channel('badges-' + uid).on('postgres_changes', { event: '*', schema: 'public', table: 'direct_messages' }, () => { refreshBadges() }).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => { refreshBadges() }).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${uid}` }, () => { refreshBadges() }).subscribe()
+    return () => { supabase.removeChannel(ch) }
+  }, [uid, refreshBadges])
+  useEffect(() => {
     const ch = supabase.channel('sub-' + uid).on('postgres_changes', { event: '*', schema: 'public', table: 'subscriptions', filter: `member_id=eq.${uid}` }, () => { reload() }).subscribe()
     return () => { supabase.removeChannel(ch) }
   }, [uid, reload])
