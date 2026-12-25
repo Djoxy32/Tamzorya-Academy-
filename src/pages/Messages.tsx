@@ -157,16 +157,17 @@ function DmChat({ other, onBack }: any) {
 }
 
 function Broadcast() {
-  const [scope, setScope] = useState('all'); const [level, setLevel] = useState('1'); const [title, setTitle] = useState(''); const [body, setBody] = useState(''); const [res, setRes] = useState(''); const [err, setErr] = useState('')
+  const [scope, setScope] = useState('all'); const [level, setLevel] = useState('1'); const [title, setTitle] = useState(''); const [body, setBody] = useState(''); const [res, setRes] = useState(''); const [err, setErr] = useState(''); const [trk, setTrk] = useState('')
   async function send() {
     setErr(''); setRes('')
     if (!confirm('Envoyer cette annonce ?')) return
-    const { data, error } = await supabase.rpc('broadcast', { p_scope: scope, p_level: scope === 'level' ? Number(level) : null, p_title: title.trim(), p_body: body.trim() })
+    const { data, error } = await supabase.rpc('broadcast', { p_scope: scope, p_level: scope === 'level' ? Number(level) : null, p_title: title.trim(), p_body: body.trim(), p_track: trk || null })
     if (error) return setErr(error.message)
     setRes(`Annonce envoyée à ${data} personne(s).`); setTitle(''); setBody('')
   }
   return (<div className="card space-y-3"><h2 className="font-semibold">Annonce du fondateur</h2>
     <select className="input" value={scope} onChange={e => setScope(e.target.value)}><option value="all">Tous les apprenants</option><option value="level">Un niveau</option><option value="trainers">Les encadreurs</option></select>
+    {scope !== 'trainers' && <select className="input" value={trk} onChange={e => setTrk(e.target.value)}><option value="">Web Binaire et Forge</option><option value="software">Web Binaire seulement</option><option value="hardware">Forge seulement</option></select>}
     {scope === 'level' && <select className="input" value={level} onChange={e => setLevel(e.target.value)}>{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <option key={n} value={n}>Niveau {n}</option>)}</select>}
     <input className="input" placeholder="Titre" value={title} onChange={e => setTitle(e.target.value)} /><textarea className="input" rows={4} placeholder="Message" value={body} onChange={e => setBody(e.target.value)} />
     <ErrorBox msg={err} />{res && <p className="text-sm text-green-700">{res}</p>}

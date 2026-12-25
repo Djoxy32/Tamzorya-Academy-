@@ -68,8 +68,8 @@ export async function uploadFile(bucket: string, uid: string, file: File) {
   return path
 }
 
-export const notifyLevel = (level: number, center: string | null, type: string, title: string, body?: string, link?: string) =>
-  supabase.rpc('notify_level', { p_level: level, p_center: center, p_type: type, p_title: title, p_body: body ?? null, p_link: link ?? null })
+export const notifyLevel = (level: number, center: string | null, type: string, title: string, body?: string, link?: string, track?: string | null) =>
+  supabase.rpc('notify_level', { p_level: level, p_center: center, p_type: type, p_title: title, p_body: body ?? null, p_link: link ?? null, p_track: track ?? null })
 export const notifyUser = (user: string, type: string, title: string, body?: string, link?: string) =>
   supabase.rpc('notify_user', { p_user: user, p_type: type, p_title: title, p_body: body ?? null, p_link: link ?? null })
 

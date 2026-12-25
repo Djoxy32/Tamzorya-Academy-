@@ -29,6 +29,7 @@ function LevelsMap() {
               <div className="flex items-center justify-between gap-2"><p className="text-xs font-semibold text-ta">{t('level')} {l.id}</p>
                 {l.status === 'done' ? <Badge tone="green">{t('lv_done')}</Badge> : l.ready ? <Badge tone="amber">{t('lv_ready')}</Badge> : l.status === 'current' ? <Badge tone="blue">{t('lv_current')}</Badge> : <Badge>{t('lv_locked')}</Badge>}</div>
               <p className="font-semibold leading-tight">{loc(l, 'title')}</p>
+              {l.summary && <p className="text-xs text-slate-500">{l.summary}</p>}
               <p className="text-xs text-slate-500">{l.works_total} {t('works_count')}</p>
               {!locked && l.works_total > 0 && <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-ta" style={{ width: `${pct}%` }} /></div>}
             </div></button>)

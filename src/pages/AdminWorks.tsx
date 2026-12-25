@@ -10,12 +10,20 @@ const EXAMPLES = ['Architecture informatique', 'Création d’une clé USB boota
 
 export default function AdminWorks() {
   const { profile: me } = useMe()
-  const [lvl, setLvl] = useState('1'); const [form, setForm] = useState<any>(null); const [err, setErr] = useState('')
-  const { data, loading, error, reload } = useLoad(() => q(supabase.from('courses').select('*').eq('level_id', Number(lvl)).order('position').order('created_at')), [lvl])
+  const [tr, setTr] = useState('software'); const [lvl, setLvl] = useState('1'); const [form, setForm] = useState<any>(null); const [err, setErr] = useState('')
+  const { data: tls, reload: reloadTl } = useLoad(() => q(supabase.from('track_levels').select('*').eq('track', tr)), [tr])
+  const { data, loading, error, reload } = useLoad(() => q(supabase.from('courses').select('*').eq('level_id', Number(lvl)).eq('track', tr).order('position').order('created_at')), [lvl, tr])
+  const tl = (tls ?? []).find((x: any) => x.level_id === Number(lvl))
   const nextNum = (data ?? []).reduce((m: number, c: any) => Math.max(m, c.position), 0) + 1
+  async function rename() {
+    const t = prompt(`Titre du niveau ${lvl} (${tr === 'software' ? 'Web Binaire' : tr === 'hardware' ? 'Forge' : 'commun'})`, tl?.title ?? ''); if (!t || !t.trim() || tr === 'all') return
+    const s = prompt('Description courte du niveau (facultatif)', tl?.summary ?? '')
+    const { error } = await supabase.from('track_levels').upsert({ track: tr, level_id: Number(lvl), title: t.trim(), title_en: tl?.title_en ?? null, summary: s ?? tl?.summary ?? null }, { onConflict: 'track,level_id' })
+    if (error) setErr(error.message); else reloadTl()
+  }
   async function setStatus(c: any, status: string, publish_at: string | null = null) {
     const { error } = await supabase.from('courses').update({ status, publish_at }).eq('id', c.id); if (error) return setErr(error.message)
-    if (status === 'published') await notifyLevel(c.level_id, null, 'new_course', `Nouveau travail : ${c.title}`)
+    if (status === 'published') await notifyLevel(c.level_id, null, 'new_course', `Nouveau travail : ${c.title}`, undefined, undefined, c.track === 'all' ? null : c.track)
     reload()
   }
   async function schedule(c: any) { const v = prompt('Date et heure de publication (AAAA-MM-JJ HH:MM, heure de Kinshasa)'); if (!v) return; try { await setStatus(c, 'scheduled', toIso(v.trim().replace(' ', 'T'))) } catch { setErr('Format de date invalide.') } }
@@ -32,16 +40,18 @@ export default function AdminWorks() {
   }
   async function seed() {
     if (!confirm('Créer les 10 travaux d’exemple du niveau 1 (titres seulement, en brouillon) ?')) return
-    const { error } = await supabase.from('courses').insert(EXAMPLES.map((t, i) => ({ level_id: 1, title: t, position: i + 1, status: 'draft', kind: 'travail', created_by: me.id })))
+    const { error } = await supabase.from('courses').insert(EXAMPLES.map((t, i) => ({ level_id: 1, title: t, position: i + 1, status: 'draft', kind: 'travail', track: tr, created_by: me.id })))
     if (error) setErr(error.message); else reload()
   }
   return (<div className="space-y-3">
-    <div className="flex gap-2"><select className="input" value={lvl} onChange={e => setLvl(e.target.value)}>{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <option key={n} value={n}>Niveau {n}</option>)}</select><button className="btn-primary whitespace-nowrap !px-4" onClick={() => setForm({ position: nextNum })}>+ Travail</button></div>
+    <div className="grid grid-cols-3 gap-2">{[['software', 'Web Binaire'], ['hardware', 'Forge'], ['all', 'Communs']].map(([k, l]) => <button key={k} onClick={() => setTr(k)} className={`rounded-full px-3 py-2 text-sm ${tr === k ? 'bg-ta-dark text-white' : 'bg-white'}`}>{l}</button>)}</div>
+    <div className="flex gap-2"><select className="input" value={lvl} onChange={e => setLvl(e.target.value)}>{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <option key={n} value={n}>Niveau {n}{(tls ?? []).find((x: any) => x.level_id === n) ? ` — ${(tls ?? []).find((x: any) => x.level_id === n).title}` : ''}</option>)}</select><button className="btn-primary whitespace-nowrap !px-4" onClick={() => setForm({ position: nextNum })}>+ Travail</button></div>
+    {tr !== 'all' && <div className="card flex items-center justify-between text-sm"><div><b>Niveau {lvl} — {tl?.title ?? 'sans titre'}</b>{tl?.summary && <p className="text-xs text-slate-500">{tl.summary}</p>}</div><button className="font-semibold text-ta" onClick={rename}>Renommer</button></div>}
     <ErrorBox msg={error || err} />
-    {loading ? <Loading /> : !data?.length ? <div className="space-y-2"><Empty text="Aucun travail pour ce niveau." />{lvl === '1' && <button className="btn-ghost w-full" onClick={seed}>Importer la liste d’exemple du niveau 1 (titres seulement)</button>}</div>
+    {loading ? <Loading /> : !data?.length ? <div className="space-y-2"><Empty text="Aucun travail pour ce niveau et cette option." />{lvl === '1' && tr !== 'all' && <button className="btn-ghost w-full" onClick={seed}>Importer la liste d’exemple du niveau 1 (titres seulement)</button>}</div>
       : data.map((c: any, i: number) => (
         <div key={c.id} className="card space-y-2">
-          <div className="flex items-start justify-between gap-2"><div><p className="text-xs text-slate-500">{c.kind === 'projet_final' ? 'Projet final' : `Travail ${String(c.position).padStart(2, '0')}`} · {TR[c.track]}</p><h2 className="font-semibold">{c.title}</h2></div><Badge tone={c.status === 'published' ? 'green' : c.status === 'archived' ? 'slate' : 'amber'}>{ST[c.status]}</Badge></div>
+          <div className="flex items-start justify-between gap-2"><div><p className="text-xs text-slate-500">{c.kind === 'projet_final' ? 'Projet final' : `Travail ${String(c.position).padStart(2, '0')}`}</p><h2 className="font-semibold">{c.title}</h2></div><Badge tone={c.status === 'published' ? 'green' : c.status === 'archived' ? 'slate' : 'amber'}>{ST[c.status]}</Badge></div>
           <div className="flex flex-wrap gap-3 text-sm font-semibold text-ta">
             {c.status !== 'published' && c.status !== 'archived' && <button onClick={() => setStatus(c, 'published')}>Publier</button>}
             {c.status === 'draft' && <button onClick={() => schedule(c)}>Programmer</button>}
@@ -50,7 +60,7 @@ export default function AdminWorks() {
             <button onClick={() => setForm(c)}>Modifier</button><button onClick={() => move(i, -1)}>↑</button><button onClick={() => move(i, 1)}>↓</button>
             <button className="text-red-600" onClick={() => del(c)}>Supprimer</button></div>
         </div>))}
-    {form && <WorkForm c={form} lvl={Number(lvl)} meId={me.id} onClose={() => setForm(null)} onDone={() => { setForm(null); reload() }} />}
+    {form && <WorkForm c={{ track: tr, ...form }} lvl={Number(lvl)} meId={me.id} onClose={() => setForm(null)} onDone={() => { setForm(null); reload() }} />}
   </div>)
 }
 

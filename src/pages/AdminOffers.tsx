@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { OKIND } from './Offers'
+import Timesheet, { payLabel } from './Timesheet'
 import { Badge, day, Empty, ErrorBox, Field, FileLink, fullName, Loading, Modal, q, useLoad, useMe } from './ui'
 
 const ST: any = { draft: 'Brouillon', published: 'Publiée', closed: 'Clôturée' }
@@ -20,7 +21,7 @@ export default function AdminOffers() {
     <button className="btn-primary w-full" onClick={() => setForm({})}>+ Créer une offre</button><ErrorBox msg={error || err} />
     {loading ? <Loading /> : !data?.length ? <Empty text="Aucune offre créée." /> : data.map((o: any) => (
       <div key={o.id} className="card space-y-1 text-sm">
-        <div className="flex items-start justify-between gap-2"><div><b>{o.title}</b><p className="text-slate-500">{OKIND[o.kind]} · {o.organization}</p></div><Badge tone={o.status === 'published' ? 'green' : o.status === 'closed' ? 'slate' : 'amber'}>{ST[o.status]}</Badge></div>
+        <div className="flex items-start justify-between gap-2"><div><b>{o.title}</b><p className="text-slate-500">{OKIND[o.kind]} · {o.organization}{payLabel(o) ? ` · ${payLabel(o).split(' · ')[0]}` : ''}</p></div><Badge tone={o.status === 'published' ? 'green' : o.status === 'closed' ? 'slate' : 'amber'}>{ST[o.status]}</Badge></div>
         <p className="text-xs text-slate-500">{o.min_level ? `Niveau ${o.min_level}+ · ` : ''}{o.track !== 'all' ? (o.track === 'software' ? 'Web Binaire · ' : 'Forge · ') : ''}{o.deadline ? `jusqu’au ${day(o.deadline)} · ` : ''}{o.offer_applications?.[0]?.count ?? 0} candidature(s)</p>
         <div className="flex flex-wrap gap-4 font-semibold text-ta">
           {o.status !== 'published' && <button onClick={() => setStatus(o, 'published')}>Publier</button>}{o.status === 'published' && <><button onClick={() => setStatus(o, 'closed')}>Clôturer</button><button onClick={() => setStatus(o, 'draft')}>Dépublier</button></>}
@@ -32,11 +33,11 @@ export default function AdminOffers() {
 
 function OfferForm({ o, meId, onClose, onDone }: any) {
   const [f, setF] = useState<any>({ kind: o.kind ?? 'stage', title: o.title ?? '', title_en: o.title_en ?? '', organization: o.organization ?? 'TAMZORYA ACADEMY', org_type: o.org_type ?? 'tamzorya', description: o.description ?? '', description_en: o.description_en ?? '',
-    location: o.location ?? '', remuneration: o.remuneration ?? '', conditions: o.conditions ?? '', conditions_en: o.conditions_en ?? '', min_level: o.min_level ?? '', track: o.track ?? 'all', positions: o.positions ?? '', deadline: o.deadline ?? '' })
+    location: o.location ?? '', remuneration: o.remuneration ?? '', conditions: o.conditions ?? '', conditions_en: o.conditions_en ?? '', min_level: o.min_level ?? '', track: o.track ?? 'all', positions: o.positions ?? '', deadline: o.deadline ?? '', pay_mode: o.pay_mode ?? 'fixed', rate: o.rate ?? '', rate_currency: o.rate_currency ?? 'CDF', est_hours: o.est_hours ?? '', max_hours: o.max_hours ?? '', round_minutes: o.round_minutes ?? 15 })
   const [en, setEn] = useState(false); const [err, setErr] = useState('')
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value })
   async function save() {
-    const row: any = { ...f, min_level: f.min_level ? Number(f.min_level) : null, positions: f.positions ? Number(f.positions) : null, deadline: f.deadline || null }
+    const row: any = { ...f, min_level: f.min_level ? Number(f.min_level) : null, positions: f.positions ? Number(f.positions) : null, deadline: f.deadline || null, rate: f.pay_mode === 'hourly' && f.rate ? Number(f.rate) : null, est_hours: f.est_hours ? Number(f.est_hours) : null, max_hours: f.max_hours ? Number(f.max_hours) : null, round_minutes: Number(f.round_minutes) }
     for (const k of ['title_en', 'description', 'description_en', 'location', 'remuneration', 'conditions', 'conditions_en']) if (row[k] === '') row[k] = null
     const { error } = o.id ? await supabase.from('offers').update(row).eq('id', o.id) : await supabase.from('offers').insert({ ...row, created_by: meId, status: 'draft' })
     if (error) setErr(error.message); else onDone()
@@ -47,7 +48,14 @@ function OfferForm({ o, meId, onClose, onDone }: any) {
     <div className="grid grid-cols-2 gap-2"><input className="input" placeholder="Organisation" value={f.organization} onChange={set('organization')} />
       <select className="input" value={f.org_type} onChange={set('org_type')}><option value="tamzorya">TAMZORYA</option><option value="partner">Partenaire</option><option value="external">Entité non partenaire</option></select></div>
     <textarea className="input" rows={4} placeholder="Description" value={f.description} onChange={set('description')} />
-    <input className="input" placeholder="Lieu" value={f.location} onChange={set('location')} /><input className="input" placeholder="Rémunération / avantages" value={f.remuneration} onChange={set('remuneration')} />
+    <input className="input" placeholder="Lieu" value={f.location} onChange={set('location')} />
+    <div className="rounded-xl bg-slate-50 p-3 space-y-2"><p className="text-sm font-semibold">Rémunération</p>
+      <select className="input" value={f.pay_mode} onChange={set('pay_mode')}><option value="fixed">Montant fixe / avantages (texte)</option><option value="hourly">À l’heure</option><option value="unpaid">Non rémunéré</option><option value="negotiable">À négocier</option></select>
+      {f.pay_mode === 'fixed' && <input className="input" placeholder="Ex. 150 USD forfait, transport pris en charge…" value={f.remuneration} onChange={set('remuneration')} />}
+      {f.pay_mode === 'hourly' && <><div className="grid grid-cols-2 gap-2"><input className="input" type="number" min={0} step="0.01" placeholder="Tarif par heure" value={f.rate} onChange={set('rate')} /><select className="input" value={f.rate_currency} onChange={set('rate_currency')}><option>CDF</option><option>USD</option></select></div>
+        <div className="grid grid-cols-2 gap-2"><input className="input" type="number" min={0} placeholder="Heures estimées" value={f.est_hours} onChange={set('est_hours')} /><input className="input" type="number" min={0} placeholder="Plafond d’heures (optionnel)" value={f.max_hours} onChange={set('max_hours')} /></div>
+        <label className="block text-xs text-slate-600">Arrondi des heures<select className="input mt-1" value={f.round_minutes} onChange={set('round_minutes')}>{[1, 5, 10, 15, 30, 60].map(n => <option key={n} value={n}>{n} minute(s)</option>)}</select></label>
+        <p className="text-xs text-slate-500">Heures facturables = (fin − début − pause) arrondies ; montant = heures approuvées × tarif.</p></>}</div>
     <div className="rounded-xl bg-slate-50 p-3 space-y-2"><p className="text-sm font-semibold">Conditions pour postuler</p>
       <select className="input" value={f.min_level} onChange={set('min_level')}><option value="">Aucun niveau minimum</option>{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <option key={n} value={n}>Niveau {n} atteint</option>)}</select>
       <select className="input" value={f.track} onChange={set('track')}><option value="all">Toutes les options</option><option value="software">Web Binaire uniquement</option><option value="hardware">Forge uniquement</option></select>
@@ -59,6 +67,7 @@ function OfferForm({ o, meId, onClose, onDone }: any) {
 }
 
 function Apps({ o, onClose }: any) {
+  const [hrs, setHrs] = useState<string | null>(null)
   const { data, loading, reload } = useLoad(() => q(supabase.from('offer_applications').select('*,profiles(first_name,last_name,phone,email,current_level,track)').eq('offer_id', o.id).order('created_at')))
   async function set(a: any, status: string) { await supabase.from('offer_applications').update({ status }).eq('id', a.id); reload() }
   async function note(a: any) { const n = prompt('Note interne', a.staff_note ?? ''); if (n === null) return; await supabase.from('offer_applications').update({ staff_note: n }).eq('id', a.id); reload() }
@@ -70,6 +79,6 @@ function Apps({ o, onClose }: any) {
         <div className="flex flex-wrap gap-3">{(a.file_paths ?? []).map((p: string, i: number) => <FileLink key={p} bucket="submissions" path={p} label={`📎 ${i + 1}`} />)}</div>
         {(a.links ?? []).map((l: string) => <a key={l} className="block break-all text-ta underline" href={l} target="_blank" rel="noreferrer">{l}</a>)}
         {a.staff_note && <p className="text-xs">Note : {a.staff_note}</p>}
-        <div className="flex flex-wrap gap-3 font-semibold text-ta"><button onClick={() => set(a, 'shortlisted')}>Présélectionner</button><button onClick={() => set(a, 'accepted')}>Accepter</button><button className="text-red-600" onClick={() => set(a, 'rejected')}>Refuser</button><button onClick={() => note(a)}>Note</button></div></div>))}
+        <div className="flex flex-wrap gap-3 font-semibold text-ta"><button onClick={() => set(a, 'shortlisted')}>Présélectionner</button><button onClick={() => set(a, 'accepted')}>Accepter</button><button className="text-red-600" onClick={() => set(a, 'rejected')}>Refuser</button><button onClick={() => note(a)}>Note</button>{a.status === 'accepted' && o.pay_mode === 'hourly' && <button onClick={() => setHrs(hrs === a.id ? null : a.id)}>Heures</button>}</div>{hrs === a.id && <Timesheet appId={a.id} staff />}</div>))}
   </div></Modal>)
 }

@@ -28,7 +28,7 @@ export default function More() {
       <div className="card flex items-center gap-3"><Avatar path={p.photo_path} name={p.first_name} size={64} /><div><p className="font-bold">{fullName(p)}</p><p className="text-xs text-slate-500">{p.email}</p>
         <label className="text-sm font-semibold text-ta">Changer la photo<input type="file" accept="image/*" className="hidden" onChange={e => photo(e.target.files?.[0])} /></label></div></div>
       {learner && <div className="card"><p className="text-xs text-slate-500">{t('my_option')}</p><p className="font-semibold">{p.track ? t('track_' + p.track) : '—'}</p>
-        <button className="text-sm font-semibold text-ta" onClick={() => setChg(true)}>{p.track ? 'Changer (fin de niveau)' : t('choose_option')}</button></div>}
+        {p.track ? <p className="text-xs text-slate-500">🔒 Option verrouillée. Seule l’administration peut la modifier.</p> : <button className="text-sm font-semibold text-ta" onClick={() => setChg(true)}>{t('choose_option')}</button>}</div>}
       {links.map(([to, label]) => <Link key={to} to={to} className="card block font-medium">{label}</Link>)}
       <div className="card"><p className="mb-2 font-semibold">🌐 {t('more_lang')}</p><div className="grid grid-cols-2 gap-2">{(['fr', 'en'] as const).map(l => <button key={l} onClick={() => setLang(l)} className={lang === l ? 'btn-primary !py-2' : 'btn-ghost !py-2'}>{l === 'fr' ? 'Français' : 'English'}</button>)}</div></div>
       <button className="card block w-full text-left font-medium" onClick={() => setEdit(!edit)}>👤 {t('more_profile')}</button>
